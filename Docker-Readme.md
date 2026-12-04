@@ -2,9 +2,9 @@
 
 Generated automatically from Docker Hub tag endpoints.
 
-- Workflow run: `295`
+- Workflow run: `296`
 - Workflow attempt: `1`
-- Generated at: `2026-12-03 22:44:23 UTC`
+- Generated at: `2026-12-04 11:58:17 UTC`
 - Source branch: `main`
 - Docker Hub repository: [`signalk/signalk-server`](https://hub.docker.com/r/signalk/signalk-server)
 
