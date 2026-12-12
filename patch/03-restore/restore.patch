@@ -1,4 +1,4 @@
-From ed7b004777602a3b3056fa393e62f5652ef814f1 Mon Sep 17 00:00:00 2001
+From f2e789de61e6fccd358bc0669555ae0283af5ba5 Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Tue, 10 Nov 2026 20:06:13 +0000
 Subject: [PATCH 01/10] feat(server-api): add FullSignalK.restoreDelta
@@ -11,10 +11,10 @@ source freshness, for values saved by an earlier run.
  2 files changed, 60 insertions(+)
 
 diff --git a/packages/server-api/src/fullsignalk.test.ts b/packages/server-api/src/fullsignalk.test.ts
-index 726ebdee10..93fb473593 100644
+index c7fd4ad70f..c67ec6de02 100644
 --- a/packages/server-api/src/fullsignalk.test.ts
 +++ b/packages/server-api/src/fullsignalk.test.ts
-@@ -760,4 +760,37 @@ describe('Mixed source shapes for one NMEA0183 source', function () {
+@@ -925,4 +925,37 @@ describe('Mixed source shapes for one NMEA0183 source', function () {
      expect(entry.talker).to.equal('II')
      expect(entry.sentences).to.have.property('HDM', '2016-07-28T18:18:47.000Z')
    })
@@ -53,10 +53,10 @@ index 726ebdee10..93fb473593 100644
 +  })
  })
 diff --git a/packages/server-api/src/fullsignalk.ts b/packages/server-api/src/fullsignalk.ts
-index ca15dc3499..6b1d76fd70 100644
+index 6086d0beab..721a7e1be2 100644
 --- a/packages/server-api/src/fullsignalk.ts
 +++ b/packages/server-api/src/fullsignalk.ts
-@@ -458,6 +458,33 @@ export class FullSignalK extends EventEmitter {
+@@ -474,6 +474,33 @@ export class FullSignalK extends EventEmitter {
      }
    }
  
@@ -91,7 +91,7 @@ index ca15dc3499..6b1d76fd70 100644
      this.lastModifieds[contextKey] = Date.now()
    }
 
-From e9dd2d9402ba9b4cd3623f8673542ae1de5583d7 Mon Sep 17 00:00:00 2001
+From cd30f6a6de10ca62509093fb3abeae26835325ed Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Tue, 10 Nov 2026 20:06:13 +0000
 Subject: [PATCH 02/10] feat: restore cached values after a clean restart
@@ -121,10 +121,10 @@ Refs SignalK/signalk-server#1864
  create mode 100644 test/deltacache-persistence.ts
 
 diff --git a/packages/server-admin-ui/src/views/ServerConfig/Settings.tsx b/packages/server-admin-ui/src/views/ServerConfig/Settings.tsx
-index eba2f901a5..fc02d4958d 100644
+index 61e93c069c..50f2082fa4 100644
 --- a/packages/server-admin-ui/src/views/ServerConfig/Settings.tsx
 +++ b/packages/server-admin-ui/src/views/ServerConfig/Settings.tsx
-@@ -77,6 +77,10 @@ const OptionDescriptions: Record<string, React.ReactNode> = {
+@@ -78,6 +78,10 @@ const OptionDescriptions: Record<string, React.ReactNode> = {
        </a>
      </>
    ),
@@ -132,10 +132,10 @@ index eba2f901a5..fc02d4958d 100644
 +    "Keep own vessel's latest values over a restart or reboot. Saved when the server stops cleanly. Not kept after a power cut.",
 +  restoreOtherVessels:
 +    "Also keep AIS and other vessels. Vessels older than the maximum age of inactive vessels' data are not restored.",
-   ssl: "Server's built-in SSL (HTTPS) support"
- }
- 
-@@ -335,8 +339,19 @@ const ServerSettings: React.FC = () => {
+   ssl: "Server's built-in SSL (HTTPS) support",
+   httpAlongsideSsl:
+     'With SSL on, keep serving plain HTTP on the HTTP port instead of redirecting to HTTPS. For devices that cannot trust the certificate, such as chartplotters (MFDs). Traffic on that port, logins included, is not encrypted.'
+@@ -338,8 +342,19 @@ const ServerSettings: React.FC = () => {
                  {settings.options &&
                    Object.keys(settings.options).map((name) => {
                      const description = OptionDescriptions[name]
@@ -156,7 +156,7 @@ index eba2f901a5..fc02d4958d 100644
                          <div className="d-flex align-items-center">
                            <Form.Label
                              style={{ marginRight: '15px', marginBottom: 0 }}
-@@ -349,6 +364,7 @@ const ServerSettings: React.FC = () => {
+@@ -352,6 +367,7 @@ const ServerSettings: React.FC = () => {
                                className="switch-input"
                                onChange={handleOptionChange}
                                checked={settings.options?.[name] || false}
@@ -165,10 +165,10 @@ index eba2f901a5..fc02d4958d 100644
                                aria-describedby={
                                  description
 diff --git a/src/config/config.ts b/src/config/config.ts
-index cb2ce7ab8a..5c7a6d7368 100644
+index 42db926ed1..1bf9bf6bea 100644
 --- a/src/config/config.ts
 +++ b/src/config/config.ts
-@@ -113,6 +113,11 @@ export interface Config {
+@@ -117,6 +117,11 @@ export interface Config {
      proxy_ssl?: boolean
      hostname?: string
      pruneContextsMinutes?: number
@@ -181,7 +181,7 @@ index cb2ce7ab8a..5c7a6d7368 100644
      sslport?: number
      port?: number
 diff --git a/src/deltacache.ts b/src/deltacache.ts
-index de7fea9904..f5831c8c94 100644
+index c13344a639..ed920f3406 100644
 --- a/src/deltacache.ts
 +++ b/src/deltacache.ts
 @@ -26,6 +26,7 @@ import { toDelta, StreamBundle } from './streambundle'
@@ -192,7 +192,7 @@ index de7fea9904..f5831c8c94 100644
    FORBIDDEN_PATH_KEYS,
    NormalizedDelta,
    SourceRef
-@@ -694,6 +695,64 @@ export default class DeltaCache {
+@@ -707,6 +708,64 @@ export default class DeltaCache {
      }
    }
  
@@ -388,10 +388,10 @@ index 0000000000..dbfc0bac15
 +  debug('Restored %d cached values', deltas.length)
 +}
 diff --git a/src/index.ts b/src/index.ts
-index 4d26213eed..0f7b1bd5a8 100644
+index 73214cb49b..23d5dc5a03 100644
 --- a/src/index.ts
 +++ b/src/index.ts
-@@ -46,6 +46,7 @@ import { ServerApp, SignalKMessageHub, WithConfig } from './app'
+@@ -49,6 +49,7 @@ import { ServerApp, SignalKMessageHub, WithConfig } from './app'
  import { ConfigApp, load, sendBaseDeltas } from './config/config'
  import { createDebug } from './debug'
  import DeltaCache, { buildSrcToCanonicalMap } from './deltacache'
@@ -399,7 +399,7 @@ index 4d26213eed..0f7b1bd5a8 100644
  import DeltaChain from './deltachain'
  import {
    getToPreferredDelta,
-@@ -628,6 +629,13 @@ class Server {
+@@ -678,6 +679,13 @@ class Server {
      )
      app.subscriptionmanager = new SubscriptionManager(app)
      app.deltaCache = new DeltaCache(app, app.streambundle)
@@ -413,7 +413,7 @@ index 4d26213eed..0f7b1bd5a8 100644
      // Re-build the engine now that the delta cache is constructed
      // and has loaded its on-disk snapshot. The first call above ran
      // before app.deltaCache existed (so seenPublishersByPath was
-@@ -839,6 +847,10 @@ class Server {
+@@ -902,6 +910,10 @@ class Server {
      }
  
      try {
@@ -425,12 +425,12 @@ index 4d26213eed..0f7b1bd5a8 100644
        // shutdown exits as soon as this method resolves: without the wait, a
        // plugin's asynchronous cleanup is cut off by process.exit.
 diff --git a/src/serverroutes.ts b/src/serverroutes.ts
-index 7bdefad03c..0cf570d2a7 100644
+index df14798741..1b5975f370 100644
 --- a/src/serverroutes.ts
 +++ b/src/serverroutes.ts
-@@ -879,7 +879,9 @@ module.exports = function (
-           app.config.settings.enablePluginLogging,
+@@ -958,7 +958,9 @@ module.exports = function (
          trustProxy: app.config.settings.trustProxy || false,
+         httpAlongsideSsl: app.config.settings.httpAlongsideSsl || false,
          useBLEManager:
 -          app.config.settings.bleApi?.localBluetoothManaged || false
 +          app.config.settings.bleApi?.localBluetoothManaged || false,
@@ -439,7 +439,7 @@ index 7bdefad03c..0cf570d2a7 100644
        },
        loggingDirectory: app.config.settings.loggingDirectory,
        pruneContextsMinutes: app.config.settings.pruneContextsMinutes || 60,
-@@ -1204,6 +1206,16 @@ module.exports = function (
+@@ -1306,6 +1308,16 @@ module.exports = function (
        }
      }
  
@@ -766,7 +766,7 @@ index 0000000000..d4d9dd7f76
 +  })
 +})
 
-From 2a1a3133de4027ef128ae0d6eb5c3ea50a10e617 Mon Sep 17 00:00:00 2001
+From 5675adb217aeca85f6a4cb36b9c06126613d71d8 Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Tue, 10 Nov 2026 22:11:29 +0000
 Subject: [PATCH 03/10] fix: skip reload saves and notification paths
@@ -825,10 +825,10 @@ index dbfc0bac15..e920134449 100644
    await mkdir(join(app.config.configPath, SERVERSTATEDIRNAME), {
      recursive: true
 diff --git a/src/index.ts b/src/index.ts
-index 0f7b1bd5a8..63cc9b6948 100644
+index 23d5dc5a03..09539df6b1 100644
 --- a/src/index.ts
 +++ b/src/index.ts
-@@ -831,7 +831,7 @@ class Server {
+@@ -894,7 +894,7 @@ class Server {
      // stop() resolves only once the plugins have stopped and the HTTP server
      // has closed; a start() before that would lose its port and its timers to
      // the stop still running.
@@ -837,16 +837,16 @@ index 0f7b1bd5a8..63cc9b6948 100644
        .catch((e) => console.error(e))
        .then(() => this.start())
        .catch((e) => console.error(e))
-@@ -839,7 +839,7 @@ class Server {
+@@ -902,7 +902,7 @@ class Server {
      return this
    }
  
 -  async stop(cb?: () => void) {
 +  async stop(cb?: () => void, { reloading = false } = {}) {
      this.providerStatusEmitter.cancel()
-     const { connections, redirectConnections } = this
+     const { connections, secondaryConnections } = this
      if (!this.app.started || !connections) {
-@@ -847,9 +847,13 @@ class Server {
+@@ -910,9 +910,13 @@ class Server {
      }
  
      try {
@@ -931,7 +931,7 @@ index d4d9dd7f76..61f63b72bc 100644
 +  })
  })
 
-From d993c020ca590332a2488f50e7fc496aabbbc89e Mon Sep 17 00:00:00 2001
+From d6442cbef5df1298ca772239e3886ce002b42c0e Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Wed, 11 Nov 2026 06:33:25 +0000
 Subject: [PATCH 04/10] fix: keep bad saved values from blocking pruning
@@ -947,10 +947,10 @@ time.
  3 files changed, 73 insertions(+), 17 deletions(-)
 
 diff --git a/src/deltacache.ts b/src/deltacache.ts
-index f5831c8c94..6d935e06c4 100644
+index ed920f3406..a462b9d086 100644
 --- a/src/deltacache.ts
 +++ b/src/deltacache.ts
-@@ -699,17 +699,19 @@ export default class DeltaCache {
+@@ -712,17 +712,19 @@ export default class DeltaCache {
     * Put values saved by an earlier run back into the cache without
     * passing them through the delta chain, so plugins, the priority engine
     * and source freshness do not treat them as live data. A value that
@@ -974,7 +974,7 @@ index f5831c8c94..6d935e06c4 100644
            context: delta.context,
            source: update.source,
            $source: update.$source,
-@@ -719,17 +721,21 @@ export default class DeltaCache {
+@@ -732,17 +734,21 @@ export default class DeltaCache {
            state: pathValue.state,
            isMeta: false
          } as NormalizedDelta)
@@ -1002,7 +1002,7 @@ index f5831c8c94..6d935e06c4 100644
      }
      const leaf = getLeafObject(
        this.cache,
-@@ -737,20 +743,23 @@ export default class DeltaCache {
+@@ -750,20 +756,23 @@ export default class DeltaCache {
        true
      )
      if (!leaf) {
@@ -1114,7 +1114,7 @@ index 61f63b72bc..857e6cb164 100644
      fs.mkdirSync(path.dirname(deltaCacheFilePath(configPath)), {
        recursive: true
 
-From 38106bde0811bc2ac416229aeb8f030842258497 Mon Sep 17 00:00:00 2001
+From 58e2fe72bda09f210a887edc945b634585f0e282 Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Wed, 18 Nov 2026 20:42:12 +0000
 Subject: [PATCH 05/10] feat: skip restoring values after a long downtime
@@ -1138,7 +1138,7 @@ values that live data has not replaced are dropped.
  6 files changed, 451 insertions(+), 84 deletions(-)
 
 diff --git a/packages/server-admin-ui/src/views/ServerConfig/Settings.tsx b/packages/server-admin-ui/src/views/ServerConfig/Settings.tsx
-index fc02d4958d..57321360bb 100644
+index 50f2082fa4..bce8f41d33 100644
 --- a/packages/server-admin-ui/src/views/ServerConfig/Settings.tsx
 +++ b/packages/server-admin-ui/src/views/ServerConfig/Settings.tsx
 @@ -23,6 +23,7 @@ interface ServerSettingsData {
@@ -1149,7 +1149,7 @@ index fc02d4958d..57321360bb 100644
    loggingDirectory?: string
    keepMostRecentLogsOnly?: boolean
    logCountToKeep?: string
-@@ -482,6 +483,35 @@ const ServerSettings: React.FC = () => {
+@@ -485,6 +486,35 @@ const ServerSettings: React.FC = () => {
                  </Form.Text>
                </Col>
              </Form.Group>
@@ -1186,10 +1186,10 @@ index fc02d4958d..57321360bb 100644
                <Col md="2">
                  <Form.Label htmlFor="loggingDirectory">
 diff --git a/src/config/config.ts b/src/config/config.ts
-index 5c7a6d7368..e07ebbafe8 100644
+index 1bf9bf6bea..54812fae6f 100644
 --- a/src/config/config.ts
 +++ b/src/config/config.ts
-@@ -118,6 +118,8 @@ export interface Config {
+@@ -122,6 +122,8 @@ export interface Config {
      restoreOwnData?: boolean
      /** With restoreOwnData, also save and restore other vessels. */
      restoreOtherVessels?: boolean
@@ -1199,7 +1199,7 @@ index 5c7a6d7368..e07ebbafe8 100644
      sslport?: number
      port?: number
 diff --git a/src/deltacache.ts b/src/deltacache.ts
-index 6d935e06c4..3608aa9b33 100644
+index a462b9d086..ff19ae596f 100644
 --- a/src/deltacache.ts
 +++ b/src/deltacache.ts
 @@ -146,6 +146,7 @@ export function pruneSourcesByProvider(
@@ -1210,7 +1210,7 @@ index 6d935e06c4..3608aa9b33 100644
    app: SignalKServer
    defaults: any
    sourceDeltas: StringKeyed = {}
-@@ -746,7 +747,10 @@ export default class DeltaCache {
+@@ -759,7 +760,10 @@ export default class DeltaCache {
        return false
      }
      if (msg.path.length !== 0) {
@@ -1222,7 +1222,7 @@ index 6d935e06c4..3608aa9b33 100644
        return true
      }
      if (typeof msg.value !== 'object' || msg.value === null) {
-@@ -762,6 +766,37 @@ export default class DeltaCache {
+@@ -775,6 +779,37 @@ export default class DeltaCache {
      return restored
    }
  
@@ -1260,7 +1260,7 @@ index 6d935e06c4..3608aa9b33 100644
    setSourceDelta(key: string, delta: any) {
      // Deduplicate by canName: if a different key already exists for the
      // same canName (e.g. a device moved from address 254 to its final
-@@ -1789,53 +1824,57 @@ function getLeafObject(
+@@ -1836,53 +1871,57 @@ function getLeafObject(
   * REST and WS-replay views keep serving stale values for the evicted
   * source even though the deltacache is empty.
   */
@@ -1577,10 +1577,10 @@ index e8bdca2c21..23489f6549 100644
 +  return true
  }
 diff --git a/src/serverroutes.ts b/src/serverroutes.ts
-index 0cf570d2a7..3009214742 100644
+index 1b5975f370..e043d3c0ea 100644
 --- a/src/serverroutes.ts
 +++ b/src/serverroutes.ts
-@@ -885,6 +885,7 @@ module.exports = function (
+@@ -964,6 +964,7 @@ module.exports = function (
        },
        loggingDirectory: app.config.settings.loggingDirectory,
        pruneContextsMinutes: app.config.settings.pruneContextsMinutes || 60,
@@ -1588,7 +1588,7 @@ index 0cf570d2a7..3009214742 100644
        keepMostRecentLogsOnly:
          isUndefined(app.config.settings.keepMostRecentLogsOnly) ||
          app.config.settings.keepMostRecentLogsOnly,
-@@ -1234,6 +1235,12 @@ module.exports = function (
+@@ -1336,6 +1337,12 @@ module.exports = function (
        )
      }
  
@@ -1880,7 +1880,7 @@ index 857e6cb164..3c22cbc178 100644
      fs.mkdirSync(path.dirname(deltaCacheFilePath(configPath)), {
        recursive: true
 
-From 19e98250e25115e34700c2e9b4cd50e16fd36183 Mon Sep 17 00:00:00 2001
+From 8dbaf4600b91d522ff25f434f6612faf5e0ecead Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Wed, 18 Nov 2026 20:42:19 +0000
 Subject: [PATCH 06/10] feat: offer restart with no data
@@ -1893,6 +1893,7 @@ takes an optional { keepData: false } body; without one, data is kept
 as before.
 ---
  packages/server-admin-ui/src/actions.ts       | 32 +++++---
+ .../src/components/Header/Header.test.tsx     |  4 +-
  .../src/components/Header/Header.tsx          |  2 +
  .../RestartDialog/RestartDialog.test.tsx      | 75 +++++++++++++++++++
  .../RestartDialog/RestartDialog.tsx           | 40 ++++++++++
@@ -1902,16 +1903,16 @@ as before.
  src/index.ts                                  | 29 ++++---
  src/serverroutes.ts                           |  6 +-
  test/deltacache-persistence.ts                | 41 +++++++++-
- 10 files changed, 223 insertions(+), 23 deletions(-)
+ 11 files changed, 226 insertions(+), 24 deletions(-)
  create mode 100644 packages/server-admin-ui/src/components/RestartDialog/RestartDialog.test.tsx
  create mode 100644 packages/server-admin-ui/src/components/RestartDialog/RestartDialog.tsx
 
 diff --git a/packages/server-admin-ui/src/actions.ts b/packages/server-admin-ui/src/actions.ts
-index 7a51f7f5fa..ac0c3aa11e 100644
+index 3da6f47a26..ba589c2a1d 100644
 --- a/packages/server-admin-ui/src/actions.ts
 +++ b/packages/server-admin-ui/src/actions.ts
-@@ -20,15 +20,29 @@ export async function logoutAction(): Promise<void> {
-   await fetchLoginStatus()
+@@ -27,15 +27,29 @@ export async function logoutAction(): Promise<void> {
+   await fetchAppStore()
  }
  
 -export function restartAction(): void {
@@ -1949,8 +1950,23 @@ index 7a51f7f5fa..ac0c3aa11e 100644
  }
  
  export async function loginAction(
+diff --git a/packages/server-admin-ui/src/components/Header/Header.test.tsx b/packages/server-admin-ui/src/components/Header/Header.test.tsx
+index 015f3cb9d9..91d9b67c1c 100644
+--- a/packages/server-admin-ui/src/components/Header/Header.test.tsx
++++ b/packages/server-admin-ui/src/components/Header/Header.test.tsx
+@@ -9,7 +9,9 @@ vi.mock('../../store', () => ({
+   useLoginStatus: () => store.loginStatus,
+   useRestarting: () => false,
+   useRestartRequired: () => false,
+-  useBackpressureWarning: () => false
++  useBackpressureWarning: () => false,
++  useRestartDialog: () => null,
++  useStore: { getState: () => ({ setRestartDialog: () => undefined }) }
+ }))
+ 
+ // Opens the mobile dropdown too, so both the desktop and the mobile items
 diff --git a/packages/server-admin-ui/src/components/Header/Header.tsx b/packages/server-admin-ui/src/components/Header/Header.tsx
-index 844013922f..aa21c9a4a2 100644
+index 49cd81ca48..64645d2685 100644
 --- a/packages/server-admin-ui/src/components/Header/Header.tsx
 +++ b/packages/server-admin-ui/src/components/Header/Header.tsx
 @@ -15,6 +15,7 @@ import {
@@ -1961,7 +1977,7 @@ index 844013922f..aa21c9a4a2 100644
  
  // Header banners are absolutely positioned just below the navbar. The
  // stacked offset places a second banner below the first when both show.
-@@ -200,6 +201,7 @@ export default function Header() {
+@@ -204,6 +205,7 @@ export default function Header() {
            </Dropdown>
          </div>
        </Nav>
@@ -2097,10 +2113,10 @@ index 0000000000..7529ad69dd
 +  )
 +}
 diff --git a/packages/server-admin-ui/src/store/index.ts b/packages/server-admin-ui/src/store/index.ts
-index f651b942aa..08731748e1 100644
+index cffababe2d..51b6a2e66d 100644
 --- a/packages/server-admin-ui/src/store/index.ts
 +++ b/packages/server-admin-ui/src/store/index.ts
-@@ -235,6 +235,10 @@ export function useRestarting() {
+@@ -243,6 +243,10 @@ export function useRestarting() {
    return useStore((s) => s.restarting)
  }
  
@@ -2112,7 +2128,7 @@ index f651b942aa..08731748e1 100644
    return useStore((s) => s.restartRequired)
  }
 diff --git a/packages/server-admin-ui/src/store/slices/appSlice.ts b/packages/server-admin-ui/src/store/slices/appSlice.ts
-index 420b2bee5c..b5c67b8b0b 100644
+index 14d2c11168..6e514d689f 100644
 --- a/packages/server-admin-ui/src/store/slices/appSlice.ts
 +++ b/packages/server-admin-ui/src/store/slices/appSlice.ts
 @@ -44,6 +44,11 @@ export type AppstoreView = 'All' | 'Installed' | 'Updates' | 'Installing'
@@ -2135,7 +2151,7 @@ index 420b2bee5c..b5c67b8b0b 100644
    accessRequests: AccessRequest[]
    devices: DeviceInfo[]
    discoveredProviders: DiscoveredProvider[]
-@@ -150,6 +156,7 @@ export interface AppSliceActions {
+@@ -156,6 +162,7 @@ export interface AppSliceActions {
    setServerStatistics: (stats: ServerStatistics) => void
    setProviderStatus: (status: ProviderStatus[]) => void
    setRestarting: (restarting: boolean) => void
@@ -2143,7 +2159,7 @@ index 420b2bee5c..b5c67b8b0b 100644
    setRestartRequired: (restartRequired: boolean) => void
    setAccessRequests: (requests: AccessRequest[]) => void
    setDevices: (devices: DeviceInfo[]) => void
-@@ -231,6 +238,7 @@ const initialAppState: AppSliceState = {
+@@ -253,6 +260,7 @@ const initialAppState: AppSliceState = {
    serverSpecification: {},
    restarting: false,
    restartRequired: false,
@@ -2151,7 +2167,7 @@ index 420b2bee5c..b5c67b8b0b 100644
    accessRequests: [],
    devices: [],
    discoveredProviders: [],
-@@ -318,6 +326,10 @@ export const createAppSlice: StateCreator<AppSlice, [], [], AppSlice> = (
+@@ -352,6 +360,10 @@ export const createAppSlice: StateCreator<AppSlice, [], [], AppSlice> = (
      set({ restarting })
    },
  
@@ -2179,10 +2195,10 @@ index 23489f6549..df657c3679 100644
    return join(configPath, SERVERSTATEDIRNAME, FILE_NAME)
  }
 diff --git a/src/index.ts b/src/index.ts
-index 63cc9b6948..7300591596 100644
+index 09539df6b1..f0dae0acef 100644
 --- a/src/index.ts
 +++ b/src/index.ts
-@@ -46,7 +46,11 @@ import { ServerApp, SignalKMessageHub, WithConfig } from './app'
+@@ -49,7 +49,11 @@ import { ServerApp, SignalKMessageHub, WithConfig } from './app'
  import { ConfigApp, load, sendBaseDeltas } from './config/config'
  import { createDebug } from './debug'
  import DeltaCache, { buildSrcToCanonicalMap } from './deltacache'
@@ -2195,7 +2211,7 @@ index 63cc9b6948..7300591596 100644
  import DeltaChain from './deltachain'
  import {
    getToPreferredDelta,
-@@ -831,7 +835,10 @@ class Server {
+@@ -894,7 +898,10 @@ class Server {
      // stop() resolves only once the plugins have stopped and the HTTP server
      // has closed; a start() before that would lose its port and its timers to
      // the stop still running.
@@ -2207,16 +2223,16 @@ index 63cc9b6948..7300591596 100644
        .catch((e) => console.error(e))
        .then(() => this.start())
        .catch((e) => console.error(e))
-@@ -839,7 +846,7 @@ class Server {
+@@ -902,7 +909,7 @@ class Server {
      return this
    }
  
 -  async stop(cb?: () => void, { reloading = false } = {}) {
 +  async stop(cb?: () => void, { saveCachedValues = true }: StopOptions = {}) {
      this.providerStatusEmitter.cancel()
-     const { connections, redirectConnections } = this
+     const { connections, secondaryConnections } = this
      if (!this.app.started || !connections) {
-@@ -847,9 +854,7 @@ class Server {
+@@ -910,9 +917,7 @@ class Server {
      }
  
      try {
@@ -2227,7 +2243,7 @@ index 63cc9b6948..7300591596 100644
          await saveDeltaCache(this.app).catch((err: Error) => {
            console.error(`Unable to save cached values: ${err.message}`)
          })
-@@ -989,7 +994,9 @@ let currentShutdownHandlers:
+@@ -1054,7 +1059,9 @@ let currentShutdownHandlers:
  // stop` / `systemctl stop` waits out its grace period and ends in SIGKILL,
  // which reports exit 137 and reads as a crash rather than the clean stop it
  // was. Handling the signal also lets interfaces and providers close first.
@@ -2238,7 +2254,7 @@ index 63cc9b6948..7300591596 100644
    // Process-wide listeners, so the most recently constructed Server owns
    // them: tests build several instances in one process, and a stopped
    // instance's stop() resolves immediately, which would exit the process
-@@ -1001,7 +1008,7 @@ function installShutdownHandlers(server: { stop: () => Promise<unknown> }) {
+@@ -1066,7 +1073,7 @@ function installShutdownHandlers(server: { stop: () => Promise<unknown> }) {
  
    let shuttingDown = false
  
@@ -2247,7 +2263,7 @@ index 63cc9b6948..7300591596 100644
      shuttingDown = true
      console.log(`${reason}, shutting down`)
  
-@@ -1020,7 +1027,7 @@ function installShutdownHandlers(server: { stop: () => Promise<unknown> }) {
+@@ -1085,7 +1092,7 @@ function installShutdownHandlers(server: { stop: () => Promise<unknown> }) {
      forceExit.unref()
  
      server
@@ -2256,7 +2272,7 @@ index 63cc9b6948..7300591596 100644
        .then(() => {
          clearTimeout(forceExit)
          process.exit(0)
-@@ -1052,9 +1059,9 @@ function installShutdownHandlers(server: { stop: () => Promise<unknown> }) {
+@@ -1117,9 +1124,9 @@ function installShutdownHandlers(server: { stop: () => Promise<unknown> }) {
    // the server back, and must stop it the same way a signal does so plugins
    // and providers get to close. Like the signal handlers, it belongs to the
    // most recently constructed Server only.
@@ -2269,18 +2285,18 @@ index 63cc9b6948..7300591596 100644
    }
  }
 diff --git a/src/serverroutes.ts b/src/serverroutes.ts
-index 3009214742..34e1bfb359 100644
+index e043d3c0ea..d0bacc75d3 100644
 --- a/src/serverroutes.ts
 +++ b/src/serverroutes.ts
-@@ -82,6 +82,7 @@ import {
+@@ -87,6 +87,7 @@ import {
    testedNodeVersions
  } from './version'
  import { Type } from '@sinclair/typebox'
 +import type { StopOptions } from './deltacachePersistence'
  import { Value } from '@sinclair/typebox/value'
- import { HullTypeSchema, type HullType } from '@signalk/server-api/typebox'
- 
-@@ -322,7 +323,7 @@ interface App
+ import {
+   HullTypeSchema,
+@@ -361,7 +362,7 @@ interface App
      PluginManager,
      WithWrappedEmitter {
    webapps: Package[]
@@ -2289,7 +2305,7 @@ index 3009214742..34e1bfb359 100644
    logging: {
      clearLog: () => void
      rememberDebug: (r: boolean) => void
-@@ -517,8 +518,9 @@ module.exports = function (
+@@ -549,8 +550,9 @@ module.exports = function (
    app.put(`${SERVERROUTESPREFIX}/restart`, (req: Request, res: Response) => {
      if (app.securityStrategy.allowRestart(req)) {
        res.json('Restarting...')
@@ -2360,7 +2376,7 @@ index 3c22cbc178..12dd8df457 100644
      const { server, sendDelta, stop } = await startServer({
        restoreOwnData: true
 
-From 875c4ab3d3e41c208be7707b5b409e04ff26c3aa Mon Sep 17 00:00:00 2001
+From 1b5d65314033df194fa3dfc49c8d27e08174e234 Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Wed, 18 Nov 2026 21:07:48 +0000
 Subject: [PATCH 07/10] fix: offer both restart choices when settings fail
@@ -2375,10 +2391,10 @@ Subject: [PATCH 07/10] fix: offer both restart choices when settings fail
  6 files changed, 43 insertions(+), 10 deletions(-)
 
 diff --git a/packages/server-admin-ui/src/actions.ts b/packages/server-admin-ui/src/actions.ts
-index ac0c3aa11e..e7ee2ba59e 100644
+index ba589c2a1d..40a27462da 100644
 --- a/packages/server-admin-ui/src/actions.ts
 +++ b/packages/server-admin-ui/src/actions.ts
-@@ -29,8 +29,9 @@ export async function restartAction(): Promise<void> {
+@@ -36,8 +36,9 @@ export async function restartAction(): Promise<void> {
      credentials: 'include'
    })
      .then((res) => (res.ok ? res.json() : undefined))
@@ -2477,7 +2493,7 @@ index 7529ad69dd..5aac7a360b 100644
        </Modal.Footer>
      </Modal>
 diff --git a/packages/server-admin-ui/src/store/slices/appSlice.ts b/packages/server-admin-ui/src/store/slices/appSlice.ts
-index b5c67b8b0b..8916392004 100644
+index 6e514d689f..15b7e58f63 100644
 --- a/packages/server-admin-ui/src/store/slices/appSlice.ts
 +++ b/packages/server-admin-ui/src/store/slices/appSlice.ts
 @@ -45,8 +45,8 @@ export type AppstoreView = 'All' | 'Installed' | 'Updates' | 'Installing'
@@ -2492,10 +2508,10 @@ index b5c67b8b0b..8916392004 100644
  
  export interface HistoryProvidersState {
 diff --git a/src/deltacache.ts b/src/deltacache.ts
-index 3608aa9b33..9a29ef86fd 100644
+index ff19ae596f..f233eb6cf4 100644
 --- a/src/deltacache.ts
 +++ b/src/deltacache.ts
-@@ -792,7 +792,6 @@ export default class DeltaCache {
+@@ -805,7 +805,6 @@ export default class DeltaCache {
      this.restoredValues = []
    }
  
@@ -2516,7 +2532,7 @@ index df657c3679..85b13727ff 100644
  }
  
 
-From 1d1285f1ed164edf8b09c7c093bcf19290da4f6a Mon Sep 17 00:00:00 2001
+From ff6c6cf42fce6f095c40494b8134a2ba891f0d94 Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Thu, 19 Nov 2026 04:32:29 +0000
 Subject: [PATCH 08/10] fix: save preferred sources and skip bad entries
@@ -2752,7 +2768,7 @@ index 12dd8df457..ddbd1255e6 100644
        expect(
          fs.existsSync(deltaCacheFilePath(server.app.config.configPath))
 
-From cdd967e4ded7636b72ac67fbd75c20e0d9f46e1a Mon Sep 17 00:00:00 2001
+From 0760ad00e9a51205fe369350eb684f96ed0b99b6 Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Thu, 19 Nov 2026 04:32:29 +0000
 Subject: [PATCH 09/10] fix: open one restart dialog on repeated clicks
@@ -2763,11 +2779,11 @@ Subject: [PATCH 09/10] fix: open one restart dialog on repeated clicks
  2 files changed, 29 insertions(+), 3 deletions(-)
 
 diff --git a/packages/server-admin-ui/src/actions.ts b/packages/server-admin-ui/src/actions.ts
-index e7ee2ba59e..203f7c332e 100644
+index 40a27462da..82fb6dd23d 100644
 --- a/packages/server-admin-ui/src/actions.ts
 +++ b/packages/server-admin-ui/src/actions.ts
-@@ -20,19 +20,29 @@ export async function logoutAction(): Promise<void> {
-   await fetchLoginStatus()
+@@ -27,19 +27,29 @@ export async function logoutAction(): Promise<void> {
+   await fetchAppStore()
  }
  
 +// Repeated clicks while the settings load share one lookup, so a late
@@ -2827,7 +2843,7 @@ index 20fb98f128..d342627096 100644
      mockServer(true)
      render(<RestartDialog />)
 
-From 3f5463996f722bca48b822d98950231445a29210 Mon Sep 17 00:00:00 2001
+From 7c7db20006b8b178572c06bd56d1e5e5ace5ed7c Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Thu, 19 Nov 2026 10:36:57 +0000
 Subject: [PATCH 10/10] fix: match preferred source by its canonical name
@@ -2843,10 +2859,10 @@ Among several aliases of the winner the newest value is kept.
  2 files changed, 36 insertions(+), 2 deletions(-)
 
 diff --git a/src/deltacache.ts b/src/deltacache.ts
-index 9a29ef86fd..38fdc10872 100644
+index f233eb6cf4..1c729100f4 100644
 --- a/src/deltacache.ts
 +++ b/src/deltacache.ts
-@@ -1587,6 +1587,7 @@ export default class DeltaCache {
+@@ -1619,6 +1619,7 @@ export default class DeltaCache {
      deltas: NormalizedDelta[]
    ): NormalizedDelta[] {
      const byPath = new Map<string, NormalizedDelta>()
@@ -2854,7 +2870,7 @@ index 9a29ef86fd..38fdc10872 100644
      const result: NormalizedDelta[] = []
      for (const d of deltas) {
        // Defensive: getCachedDeltas(key=...) can surface non-leaf branch
-@@ -1608,8 +1609,15 @@ export default class DeltaCache {
+@@ -1640,8 +1641,15 @@ export default class DeltaCache {
          result.push(d)
          continue
        }
