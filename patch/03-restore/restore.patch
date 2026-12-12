@@ -1,7 +1,7 @@
-From 8a0de0a17a8a9e48ac36021b6d002947d36ee678 Mon Sep 17 00:00:00 2001
+From db284f9072d3d6f860f16ccc2dcb3e635db9b53e Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Tue, 10 Nov 2026 20:06:13 +0000
-Subject: [PATCH 01/10] feat(server-api): add FullSignalK.restoreDelta
+Subject: [PATCH 01/17] feat(server-api): add FullSignalK.restoreDelta
 
 Adds values to the full tree without emitting a delta or stamping
 source freshness, for values saved by an earlier run.
@@ -11,7 +11,7 @@ source freshness, for values saved by an earlier run.
  2 files changed, 60 insertions(+)
 
 diff --git a/packages/server-api/src/fullsignalk.test.ts b/packages/server-api/src/fullsignalk.test.ts
-index c7fd4ad7..c67ec6de 100644
+index c7fd4ad70f..c67ec6de02 100644
 --- a/packages/server-api/src/fullsignalk.test.ts
 +++ b/packages/server-api/src/fullsignalk.test.ts
 @@ -925,4 +925,37 @@ describe('Mixed source shapes for one NMEA0183 source', function () {
@@ -53,7 +53,7 @@ index c7fd4ad7..c67ec6de 100644
 +  })
  })
 diff --git a/packages/server-api/src/fullsignalk.ts b/packages/server-api/src/fullsignalk.ts
-index 6086d0be..721a7e1b 100644
+index 6086d0beab..721a7e1be2 100644
 --- a/packages/server-api/src/fullsignalk.ts
 +++ b/packages/server-api/src/fullsignalk.ts
 @@ -474,6 +474,33 @@ export class FullSignalK extends EventEmitter {
@@ -90,14 +90,11 @@ index 6086d0be..721a7e1b 100644
    updateLastModified(contextKey: string): void {
      this.lastModifieds[contextKey] = Date.now()
    }
--- 
-2.43.0
 
-
-From 5bc5ca3f83ee47983f83268fcab14a91036d67bd Mon Sep 17 00:00:00 2001
+From 3960e0bd2ab3c60d0c94da542a4db1ef685fbd27 Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Tue, 10 Nov 2026 20:06:13 +0000
-Subject: [PATCH 02/10] feat: restore cached values after a clean restart
+Subject: [PATCH 02/17] feat: restore cached values after a clean restart
 
 With the new restoreOwnData setting the server saves its own vessel's
 cached values when it stops cleanly (admin restart button, reboot,
@@ -124,10 +121,10 @@ Refs SignalK/signalk-server#1864
  create mode 100644 test/deltacache-persistence.ts
 
 diff --git a/packages/server-admin-ui/src/views/ServerConfig/Settings.tsx b/packages/server-admin-ui/src/views/ServerConfig/Settings.tsx
-index eba2f901..fc02d495 100644
+index 61e93c069c..50f2082fa4 100644
 --- a/packages/server-admin-ui/src/views/ServerConfig/Settings.tsx
 +++ b/packages/server-admin-ui/src/views/ServerConfig/Settings.tsx
-@@ -77,6 +77,10 @@ const OptionDescriptions: Record<string, React.ReactNode> = {
+@@ -78,6 +78,10 @@ const OptionDescriptions: Record<string, React.ReactNode> = {
        </a>
      </>
    ),
@@ -135,10 +132,10 @@ index eba2f901..fc02d495 100644
 +    "Keep own vessel's latest values over a restart or reboot. Saved when the server stops cleanly. Not kept after a power cut.",
 +  restoreOtherVessels:
 +    "Also keep AIS and other vessels. Vessels older than the maximum age of inactive vessels' data are not restored.",
-   ssl: "Server's built-in SSL (HTTPS) support"
- }
- 
-@@ -335,8 +339,19 @@ const ServerSettings: React.FC = () => {
+   ssl: "Server's built-in SSL (HTTPS) support",
+   httpAlongsideSsl:
+     'With SSL on, keep serving plain HTTP on the HTTP port instead of redirecting to HTTPS. For devices that cannot trust the certificate, such as chartplotters (MFDs). Traffic on that port, logins included, is not encrypted.'
+@@ -338,8 +342,19 @@ const ServerSettings: React.FC = () => {
                  {settings.options &&
                    Object.keys(settings.options).map((name) => {
                      const description = OptionDescriptions[name]
@@ -159,7 +156,7 @@ index eba2f901..fc02d495 100644
                          <div className="d-flex align-items-center">
                            <Form.Label
                              style={{ marginRight: '15px', marginBottom: 0 }}
-@@ -349,6 +364,7 @@ const ServerSettings: React.FC = () => {
+@@ -352,6 +367,7 @@ const ServerSettings: React.FC = () => {
                                className="switch-input"
                                onChange={handleOptionChange}
                                checked={settings.options?.[name] || false}
@@ -168,10 +165,10 @@ index eba2f901..fc02d495 100644
                                aria-describedby={
                                  description
 diff --git a/src/config/config.ts b/src/config/config.ts
-index 1cb45e3f..cf06d663 100644
+index 42db926ed1..1bf9bf6bea 100644
 --- a/src/config/config.ts
 +++ b/src/config/config.ts
-@@ -114,6 +114,11 @@ export interface Config {
+@@ -117,6 +117,11 @@ export interface Config {
      proxy_ssl?: boolean
      hostname?: string
      pruneContextsMinutes?: number
@@ -184,7 +181,7 @@ index 1cb45e3f..cf06d663 100644
      sslport?: number
      port?: number
 diff --git a/src/deltacache.ts b/src/deltacache.ts
-index 9905d559..576a21fa 100644
+index c13344a639..ed920f3406 100644
 --- a/src/deltacache.ts
 +++ b/src/deltacache.ts
 @@ -26,6 +26,7 @@ import { toDelta, StreamBundle } from './streambundle'
@@ -262,7 +259,7 @@ index 9905d559..576a21fa 100644
      // same canName (e.g. a device moved from address 254 to its final
 diff --git a/src/deltacachePersistence.ts b/src/deltacachePersistence.ts
 new file mode 100644
-index 00000000..dbfc0bac
+index 0000000000..dbfc0bac15
 --- /dev/null
 +++ b/src/deltacachePersistence.ts
 @@ -0,0 +1,124 @@
@@ -391,10 +388,10 @@ index 00000000..dbfc0bac
 +  debug('Restored %d cached values', deltas.length)
 +}
 diff --git a/src/index.ts b/src/index.ts
-index b80a4d96..9d389077 100644
+index 73214cb49b..23d5dc5a03 100644
 --- a/src/index.ts
 +++ b/src/index.ts
-@@ -48,6 +48,7 @@ import { ServerApp, SignalKMessageHub, WithConfig } from './app'
+@@ -49,6 +49,7 @@ import { ServerApp, SignalKMessageHub, WithConfig } from './app'
  import { ConfigApp, load, sendBaseDeltas } from './config/config'
  import { createDebug } from './debug'
  import DeltaCache, { buildSrcToCanonicalMap } from './deltacache'
@@ -402,7 +399,7 @@ index b80a4d96..9d389077 100644
  import DeltaChain from './deltachain'
  import {
    getToPreferredDelta,
-@@ -654,6 +655,13 @@ class Server {
+@@ -678,6 +679,13 @@ class Server {
      )
      app.subscriptionmanager = new SubscriptionManager(app)
      app.deltaCache = new DeltaCache(app, app.streambundle)
@@ -416,7 +413,7 @@ index b80a4d96..9d389077 100644
      // Re-build the engine now that the delta cache is constructed
      // and has loaded its on-disk snapshot. The first call above ran
      // before app.deltaCache existed (so seenPublishersByPath was
-@@ -865,6 +873,10 @@ class Server {
+@@ -902,6 +910,10 @@ class Server {
      }
  
      try {
@@ -428,12 +425,12 @@ index b80a4d96..9d389077 100644
        // shutdown exits as soon as this method resolves: without the wait, a
        // plugin's asynchronous cleanup is cut off by process.exit.
 diff --git a/src/serverroutes.ts b/src/serverroutes.ts
-index a1dd15ca..6c2bcf07 100644
+index da5b428e20..6aeda08fbb 100644
 --- a/src/serverroutes.ts
 +++ b/src/serverroutes.ts
-@@ -881,7 +881,9 @@ module.exports = function (
-           app.config.settings.enablePluginLogging,
+@@ -953,7 +953,9 @@ module.exports = function (
          trustProxy: app.config.settings.trustProxy || false,
+         httpAlongsideSsl: app.config.settings.httpAlongsideSsl || false,
          useBLEManager:
 -          app.config.settings.bleApi?.localBluetoothManaged || false
 +          app.config.settings.bleApi?.localBluetoothManaged || false,
@@ -442,7 +439,7 @@ index a1dd15ca..6c2bcf07 100644
        },
        loggingDirectory: app.config.settings.loggingDirectory,
        pruneContextsMinutes: app.config.settings.pruneContextsMinutes || 60,
-@@ -1206,6 +1208,16 @@ module.exports = function (
+@@ -1301,6 +1303,16 @@ module.exports = function (
        }
      }
  
@@ -461,7 +458,7 @@ index a1dd15ca..6c2bcf07 100644
      }
 diff --git a/test/deltacache-persistence.ts b/test/deltacache-persistence.ts
 new file mode 100644
-index 00000000..d4d9dd7f
+index 0000000000..d4d9dd7f76
 --- /dev/null
 +++ b/test/deltacache-persistence.ts
 @@ -0,0 +1,303 @@
@@ -768,14 +765,11 @@ index 00000000..d4d9dd7f
 +    expect(await restartedValue(false)).to.equal(undefined)
 +  })
 +})
--- 
-2.43.0
 
-
-From 680b37aefe75650340d1e487b7193a795345b8f7 Mon Sep 17 00:00:00 2001
+From fb7e8e9e5826ad649f7b8ff6cbdf4befae83f00b Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Tue, 10 Nov 2026 22:11:29 +0000
-Subject: [PATCH 03/10] fix: skip reload saves and notification paths
+Subject: [PATCH 03/17] fix: skip reload saves and notification paths
 
 An in-process reload keeps the cache in memory, so a file saved for it
 is never read and would be restored stale on a later start that follows
@@ -790,7 +784,7 @@ one would lack the state the notification manager needs to clear it.
  3 files changed, 75 insertions(+), 6 deletions(-)
 
 diff --git a/src/deltacachePersistence.ts b/src/deltacachePersistence.ts
-index dbfc0bac..e9201344 100644
+index dbfc0bac15..e920134449 100644
 --- a/src/deltacachePersistence.ts
 +++ b/src/deltacachePersistence.ts
 @@ -16,6 +16,9 @@ const MS_PER_MINUTE = 60 * 1000
@@ -831,10 +825,10 @@ index dbfc0bac..e9201344 100644
    await mkdir(join(app.config.configPath, SERVERSTATEDIRNAME), {
      recursive: true
 diff --git a/src/index.ts b/src/index.ts
-index 9d389077..3b7dabb9 100644
+index 23d5dc5a03..09539df6b1 100644
 --- a/src/index.ts
 +++ b/src/index.ts
-@@ -857,7 +857,7 @@ class Server {
+@@ -894,7 +894,7 @@ class Server {
      // stop() resolves only once the plugins have stopped and the HTTP server
      // has closed; a start() before that would lose its port and its timers to
      // the stop still running.
@@ -843,16 +837,16 @@ index 9d389077..3b7dabb9 100644
        .catch((e) => console.error(e))
        .then(() => this.start())
        .catch((e) => console.error(e))
-@@ -865,7 +865,7 @@ class Server {
+@@ -902,7 +902,7 @@ class Server {
      return this
    }
  
 -  async stop(cb?: () => void) {
 +  async stop(cb?: () => void, { reloading = false } = {}) {
      this.providerStatusEmitter.cancel()
-     const { connections, redirectConnections } = this
+     const { connections, secondaryConnections } = this
      if (!this.app.started || !connections) {
-@@ -873,9 +873,13 @@ class Server {
+@@ -910,9 +910,13 @@ class Server {
      }
  
      try {
@@ -870,7 +864,7 @@ index 9d389077..3b7dabb9 100644
        // The plugins interface resolves once every plugin's stop() has, and a
        // shutdown exits as soon as this method resolves: without the wait, a
 diff --git a/test/deltacache-persistence.ts b/test/deltacache-persistence.ts
-index d4d9dd7f..61f63b72 100644
+index d4d9dd7f76..61f63b72bc 100644
 --- a/test/deltacache-persistence.ts
 +++ b/test/deltacache-persistence.ts
 @@ -228,6 +228,29 @@ describe('delta cache persistence', function () {
@@ -936,14 +930,11 @@ index d4d9dd7f..61f63b72 100644
 +    }
 +  })
  })
--- 
-2.43.0
 
-
-From cf620e9b8b9fe57d5bfba6e25278a938241aadd3 Mon Sep 17 00:00:00 2001
+From 87e8f2266f33f4afd76c62f5c73ce3729a9becf4 Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Wed, 11 Nov 2026 06:33:25 +0000
-Subject: [PATCH 04/10] fix: keep bad saved values from blocking pruning
+Subject: [PATCH 04/17] fix: keep bad saved values from blocking pruning
 
 A saved vessel with a timestamp in the future would never be pruned,
 so its restore time is capped at now. A saved delta with no usable
@@ -956,7 +947,7 @@ time.
  3 files changed, 73 insertions(+), 17 deletions(-)
 
 diff --git a/src/deltacache.ts b/src/deltacache.ts
-index 576a21fa..3e5b55d1 100644
+index ed920f3406..a462b9d086 100644
 --- a/src/deltacache.ts
 +++ b/src/deltacache.ts
 @@ -712,17 +712,19 @@ export default class DeltaCache {
@@ -1039,7 +1030,7 @@ index 576a21fa..3e5b55d1 100644
  
    setSourceDelta(key: string, delta: any) {
 diff --git a/src/deltacachePersistence.ts b/src/deltacachePersistence.ts
-index e9201344..e8bdca2c 100644
+index e920134449..e8bdca2c21 100644
 --- a/src/deltacachePersistence.ts
 +++ b/src/deltacachePersistence.ts
 @@ -129,10 +129,12 @@ export function restoreDeltaCache(app: DeltaCachePersistenceApp): void {
@@ -1060,7 +1051,7 @@ index e9201344..e8bdca2c 100644
    debug('Restored %d cached values', deltas.length)
  }
 diff --git a/test/deltacache-persistence.ts b/test/deltacache-persistence.ts
-index 61f63b72..857e6cb1 100644
+index 61f63b72bc..857e6cb164 100644
 --- a/test/deltacache-persistence.ts
 +++ b/test/deltacache-persistence.ts
 @@ -142,6 +142,24 @@ describe('delta cache persistence', function () {
@@ -1122,14 +1113,11 @@ index 61f63b72..857e6cb1 100644
    it('starts empty when the saved file is broken', function () {
      fs.mkdirSync(path.dirname(deltaCacheFilePath(configPath)), {
        recursive: true
--- 
-2.43.0
 
-
-From 24b7fab4636a2519159d76587e724d568c40afca Mon Sep 17 00:00:00 2001
+From c9d1c268f6cca77fa145381ce596f50d99f4c182 Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Wed, 18 Nov 2026 20:42:12 +0000
-Subject: [PATCH 05/10] feat: skip restoring values after a long downtime
+Subject: [PATCH 05/17] feat: skip restoring values after a long downtime
 
 A computer without a real-time clock boots with the time it last
 saved, so the wall clock can't tell how long the server was off. The
@@ -1150,7 +1138,7 @@ values that live data has not replaced are dropped.
  6 files changed, 451 insertions(+), 84 deletions(-)
 
 diff --git a/packages/server-admin-ui/src/views/ServerConfig/Settings.tsx b/packages/server-admin-ui/src/views/ServerConfig/Settings.tsx
-index fc02d495..57321360 100644
+index 50f2082fa4..bce8f41d33 100644
 --- a/packages/server-admin-ui/src/views/ServerConfig/Settings.tsx
 +++ b/packages/server-admin-ui/src/views/ServerConfig/Settings.tsx
 @@ -23,6 +23,7 @@ interface ServerSettingsData {
@@ -1161,7 +1149,7 @@ index fc02d495..57321360 100644
    loggingDirectory?: string
    keepMostRecentLogsOnly?: boolean
    logCountToKeep?: string
-@@ -482,6 +483,35 @@ const ServerSettings: React.FC = () => {
+@@ -485,6 +486,35 @@ const ServerSettings: React.FC = () => {
                  </Form.Text>
                </Col>
              </Form.Group>
@@ -1198,10 +1186,10 @@ index fc02d495..57321360 100644
                <Col md="2">
                  <Form.Label htmlFor="loggingDirectory">
 diff --git a/src/config/config.ts b/src/config/config.ts
-index cf06d663..69f304ef 100644
+index 1bf9bf6bea..54812fae6f 100644
 --- a/src/config/config.ts
 +++ b/src/config/config.ts
-@@ -119,6 +119,8 @@ export interface Config {
+@@ -122,6 +122,8 @@ export interface Config {
      restoreOwnData?: boolean
      /** With restoreOwnData, also save and restore other vessels. */
      restoreOtherVessels?: boolean
@@ -1211,7 +1199,7 @@ index cf06d663..69f304ef 100644
      sslport?: number
      port?: number
 diff --git a/src/deltacache.ts b/src/deltacache.ts
-index 3e5b55d1..e26214e2 100644
+index a462b9d086..ff19ae596f 100644
 --- a/src/deltacache.ts
 +++ b/src/deltacache.ts
 @@ -146,6 +146,7 @@ export function pruneSourcesByProvider(
@@ -1272,7 +1260,7 @@ index 3e5b55d1..e26214e2 100644
    setSourceDelta(key: string, delta: any) {
      // Deduplicate by canName: if a different key already exists for the
      // same canName (e.g. a device moved from address 254 to its final
-@@ -1808,53 +1843,57 @@ function getLeafObject(
+@@ -1836,53 +1871,57 @@ function getLeafObject(
   * REST and WS-replay views keep serving stale values for the evicted
   * source even though the deltacache is empty.
   */
@@ -1372,7 +1360,7 @@ index 3e5b55d1..e26214e2 100644
        // Skip leaf-internal fields and the source-meta tree (cleaned
        // separately by removeSourceDelta and the route handler).
 diff --git a/src/deltacachePersistence.ts b/src/deltacachePersistence.ts
-index e8bdca2c..23489f65 100644
+index e8bdca2c21..23489f6549 100644
 --- a/src/deltacachePersistence.ts
 +++ b/src/deltacachePersistence.ts
 @@ -1,6 +1,8 @@
@@ -1589,10 +1577,10 @@ index e8bdca2c..23489f65 100644
 +  return true
  }
 diff --git a/src/serverroutes.ts b/src/serverroutes.ts
-index 6c2bcf07..34fa90d4 100644
+index 6aeda08fbb..edd506f8c8 100644
 --- a/src/serverroutes.ts
 +++ b/src/serverroutes.ts
-@@ -887,6 +887,7 @@ module.exports = function (
+@@ -959,6 +959,7 @@ module.exports = function (
        },
        loggingDirectory: app.config.settings.loggingDirectory,
        pruneContextsMinutes: app.config.settings.pruneContextsMinutes || 60,
@@ -1600,7 +1588,7 @@ index 6c2bcf07..34fa90d4 100644
        keepMostRecentLogsOnly:
          isUndefined(app.config.settings.keepMostRecentLogsOnly) ||
          app.config.settings.keepMostRecentLogsOnly,
-@@ -1236,6 +1237,12 @@ module.exports = function (
+@@ -1331,6 +1332,12 @@ module.exports = function (
        )
      }
  
@@ -1614,7 +1602,7 @@ index 6c2bcf07..34fa90d4 100644
        updatedSettings.keepMostRecentLogsOnly = settings.keepMostRecentLogsOnly
      }
 diff --git a/test/deltacache-persistence.ts b/test/deltacache-persistence.ts
-index 857e6cb1..3c22cbc1 100644
+index 857e6cb164..3c22cbc178 100644
 --- a/test/deltacache-persistence.ts
 +++ b/test/deltacache-persistence.ts
 @@ -2,9 +2,11 @@ import { expect } from 'chai'
@@ -1891,14 +1879,11 @@ index 857e6cb1..3c22cbc1 100644
    it('starts empty when the saved file is broken', function () {
      fs.mkdirSync(path.dirname(deltaCacheFilePath(configPath)), {
        recursive: true
--- 
-2.43.0
 
-
-From b6d401279912acb1b6a4e6539b2d0c927a6e620c Mon Sep 17 00:00:00 2001
+From 2c87f999a461a35a5f6383a6a5a442d231f73183 Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Wed, 18 Nov 2026 20:42:19 +0000
-Subject: [PATCH 06/10] feat: offer restart with no data
+Subject: [PATCH 06/17] feat: offer restart with no data
 
 Restart from the admin UI opens a dialog in place of the browser's
 confirm prompt. When cached values are kept over a restart, it offers
@@ -1908,6 +1893,7 @@ takes an optional { keepData: false } body; without one, data is kept
 as before.
 ---
  packages/server-admin-ui/src/actions.ts       | 32 +++++---
+ .../src/components/Header/Header.test.tsx     |  4 +-
  .../src/components/Header/Header.tsx          |  2 +
  .../RestartDialog/RestartDialog.test.tsx      | 75 +++++++++++++++++++
  .../RestartDialog/RestartDialog.tsx           | 40 ++++++++++
@@ -1917,12 +1903,12 @@ as before.
  src/index.ts                                  | 29 ++++---
  src/serverroutes.ts                           |  6 +-
  test/deltacache-persistence.ts                | 41 +++++++++-
- 10 files changed, 223 insertions(+), 23 deletions(-)
+ 11 files changed, 226 insertions(+), 24 deletions(-)
  create mode 100644 packages/server-admin-ui/src/components/RestartDialog/RestartDialog.test.tsx
  create mode 100644 packages/server-admin-ui/src/components/RestartDialog/RestartDialog.tsx
 
 diff --git a/packages/server-admin-ui/src/actions.ts b/packages/server-admin-ui/src/actions.ts
-index 0242d41e..57107d98 100644
+index 3da6f47a26..ba589c2a1d 100644
 --- a/packages/server-admin-ui/src/actions.ts
 +++ b/packages/server-admin-ui/src/actions.ts
 @@ -27,15 +27,29 @@ export async function logoutAction(): Promise<void> {
@@ -1964,8 +1950,23 @@ index 0242d41e..57107d98 100644
  }
  
  export async function loginAction(
+diff --git a/packages/server-admin-ui/src/components/Header/Header.test.tsx b/packages/server-admin-ui/src/components/Header/Header.test.tsx
+index 015f3cb9d9..91d9b67c1c 100644
+--- a/packages/server-admin-ui/src/components/Header/Header.test.tsx
++++ b/packages/server-admin-ui/src/components/Header/Header.test.tsx
+@@ -9,7 +9,9 @@ vi.mock('../../store', () => ({
+   useLoginStatus: () => store.loginStatus,
+   useRestarting: () => false,
+   useRestartRequired: () => false,
+-  useBackpressureWarning: () => false
++  useBackpressureWarning: () => false,
++  useRestartDialog: () => null,
++  useStore: { getState: () => ({ setRestartDialog: () => undefined }) }
+ }))
+ 
+ // Opens the mobile dropdown too, so both the desktop and the mobile items
 diff --git a/packages/server-admin-ui/src/components/Header/Header.tsx b/packages/server-admin-ui/src/components/Header/Header.tsx
-index 84401392..aa21c9a4 100644
+index 49cd81ca48..64645d2685 100644
 --- a/packages/server-admin-ui/src/components/Header/Header.tsx
 +++ b/packages/server-admin-ui/src/components/Header/Header.tsx
 @@ -15,6 +15,7 @@ import {
@@ -1976,7 +1977,7 @@ index 84401392..aa21c9a4 100644
  
  // Header banners are absolutely positioned just below the navbar. The
  // stacked offset places a second banner below the first when both show.
-@@ -200,6 +201,7 @@ export default function Header() {
+@@ -204,6 +205,7 @@ export default function Header() {
            </Dropdown>
          </div>
        </Nav>
@@ -1986,7 +1987,7 @@ index 84401392..aa21c9a4 100644
  }
 diff --git a/packages/server-admin-ui/src/components/RestartDialog/RestartDialog.test.tsx b/packages/server-admin-ui/src/components/RestartDialog/RestartDialog.test.tsx
 new file mode 100644
-index 00000000..858178e4
+index 0000000000..858178e4d6
 --- /dev/null
 +++ b/packages/server-admin-ui/src/components/RestartDialog/RestartDialog.test.tsx
 @@ -0,0 +1,75 @@
@@ -2067,7 +2068,7 @@ index 00000000..858178e4
 +})
 diff --git a/packages/server-admin-ui/src/components/RestartDialog/RestartDialog.tsx b/packages/server-admin-ui/src/components/RestartDialog/RestartDialog.tsx
 new file mode 100644
-index 00000000..7529ad69
+index 0000000000..7529ad69dd
 --- /dev/null
 +++ b/packages/server-admin-ui/src/components/RestartDialog/RestartDialog.tsx
 @@ -0,0 +1,40 @@
@@ -2112,10 +2113,10 @@ index 00000000..7529ad69
 +  )
 +}
 diff --git a/packages/server-admin-ui/src/store/index.ts b/packages/server-admin-ui/src/store/index.ts
-index 46859f67..46eb5ea0 100644
+index cffababe2d..51b6a2e66d 100644
 --- a/packages/server-admin-ui/src/store/index.ts
 +++ b/packages/server-admin-ui/src/store/index.ts
-@@ -239,6 +239,10 @@ export function useRestarting() {
+@@ -243,6 +243,10 @@ export function useRestarting() {
    return useStore((s) => s.restarting)
  }
  
@@ -2127,7 +2128,7 @@ index 46859f67..46eb5ea0 100644
    return useStore((s) => s.restartRequired)
  }
 diff --git a/packages/server-admin-ui/src/store/slices/appSlice.ts b/packages/server-admin-ui/src/store/slices/appSlice.ts
-index 974db4d0..25c4d3b1 100644
+index 14d2c11168..6e514d689f 100644
 --- a/packages/server-admin-ui/src/store/slices/appSlice.ts
 +++ b/packages/server-admin-ui/src/store/slices/appSlice.ts
 @@ -44,6 +44,11 @@ export type AppstoreView = 'All' | 'Installed' | 'Updates' | 'Installing'
@@ -2150,7 +2151,7 @@ index 974db4d0..25c4d3b1 100644
    accessRequests: AccessRequest[]
    devices: DeviceInfo[]
    discoveredProviders: DiscoveredProvider[]
-@@ -150,6 +156,7 @@ export interface AppSliceActions {
+@@ -156,6 +162,7 @@ export interface AppSliceActions {
    setServerStatistics: (stats: ServerStatistics) => void
    setProviderStatus: (status: ProviderStatus[]) => void
    setRestarting: (restarting: boolean) => void
@@ -2158,7 +2159,7 @@ index 974db4d0..25c4d3b1 100644
    setRestartRequired: (restartRequired: boolean) => void
    setAccessRequests: (requests: AccessRequest[]) => void
    setDevices: (devices: DeviceInfo[]) => void
-@@ -247,6 +254,7 @@ const initialAppState: AppSliceState = {
+@@ -253,6 +260,7 @@ const initialAppState: AppSliceState = {
    serverSpecification: {},
    restarting: false,
    restartRequired: false,
@@ -2166,7 +2167,7 @@ index 974db4d0..25c4d3b1 100644
    accessRequests: [],
    devices: [],
    discoveredProviders: [],
-@@ -345,6 +353,10 @@ export const createAppSlice: StateCreator<AppSlice, [], [], AppSlice> = (
+@@ -352,6 +360,10 @@ export const createAppSlice: StateCreator<AppSlice, [], [], AppSlice> = (
      set({ restarting })
    },
  
@@ -2178,7 +2179,7 @@ index 974db4d0..25c4d3b1 100644
      set({ restartRequired })
    },
 diff --git a/src/deltacachePersistence.ts b/src/deltacachePersistence.ts
-index 23489f65..df657c36 100644
+index 23489f6549..df657c3679 100644
 --- a/src/deltacachePersistence.ts
 +++ b/src/deltacachePersistence.ts
 @@ -65,6 +65,11 @@ export interface RestoreClock {
@@ -2194,10 +2195,10 @@ index 23489f65..df657c36 100644
    return join(configPath, SERVERSTATEDIRNAME, FILE_NAME)
  }
 diff --git a/src/index.ts b/src/index.ts
-index 3b7dabb9..4520a9b5 100644
+index 09539df6b1..f0dae0acef 100644
 --- a/src/index.ts
 +++ b/src/index.ts
-@@ -48,7 +48,11 @@ import { ServerApp, SignalKMessageHub, WithConfig } from './app'
+@@ -49,7 +49,11 @@ import { ServerApp, SignalKMessageHub, WithConfig } from './app'
  import { ConfigApp, load, sendBaseDeltas } from './config/config'
  import { createDebug } from './debug'
  import DeltaCache, { buildSrcToCanonicalMap } from './deltacache'
@@ -2210,7 +2211,7 @@ index 3b7dabb9..4520a9b5 100644
  import DeltaChain from './deltachain'
  import {
    getToPreferredDelta,
-@@ -857,7 +861,10 @@ class Server {
+@@ -894,7 +898,10 @@ class Server {
      // stop() resolves only once the plugins have stopped and the HTTP server
      // has closed; a start() before that would lose its port and its timers to
      // the stop still running.
@@ -2222,16 +2223,16 @@ index 3b7dabb9..4520a9b5 100644
        .catch((e) => console.error(e))
        .then(() => this.start())
        .catch((e) => console.error(e))
-@@ -865,7 +872,7 @@ class Server {
+@@ -902,7 +909,7 @@ class Server {
      return this
    }
  
 -  async stop(cb?: () => void, { reloading = false } = {}) {
 +  async stop(cb?: () => void, { saveCachedValues = true }: StopOptions = {}) {
      this.providerStatusEmitter.cancel()
-     const { connections, redirectConnections } = this
+     const { connections, secondaryConnections } = this
      if (!this.app.started || !connections) {
-@@ -873,9 +880,7 @@ class Server {
+@@ -910,9 +917,7 @@ class Server {
      }
  
      try {
@@ -2242,7 +2243,7 @@ index 3b7dabb9..4520a9b5 100644
          await saveDeltaCache(this.app).catch((err: Error) => {
            console.error(`Unable to save cached values: ${err.message}`)
          })
-@@ -1015,7 +1020,9 @@ let currentShutdownHandlers:
+@@ -1054,7 +1059,9 @@ let currentShutdownHandlers:
  // stop` / `systemctl stop` waits out its grace period and ends in SIGKILL,
  // which reports exit 137 and reads as a crash rather than the clean stop it
  // was. Handling the signal also lets interfaces and providers close first.
@@ -2253,7 +2254,7 @@ index 3b7dabb9..4520a9b5 100644
    // Process-wide listeners, so the most recently constructed Server owns
    // them: tests build several instances in one process, and a stopped
    // instance's stop() resolves immediately, which would exit the process
-@@ -1027,7 +1034,7 @@ function installShutdownHandlers(server: { stop: () => Promise<unknown> }) {
+@@ -1066,7 +1073,7 @@ function installShutdownHandlers(server: { stop: () => Promise<unknown> }) {
  
    let shuttingDown = false
  
@@ -2262,7 +2263,7 @@ index 3b7dabb9..4520a9b5 100644
      shuttingDown = true
      console.log(`${reason}, shutting down`)
  
-@@ -1046,7 +1053,7 @@ function installShutdownHandlers(server: { stop: () => Promise<unknown> }) {
+@@ -1085,7 +1092,7 @@ function installShutdownHandlers(server: { stop: () => Promise<unknown> }) {
      forceExit.unref()
  
      server
@@ -2271,7 +2272,7 @@ index 3b7dabb9..4520a9b5 100644
        .then(() => {
          clearTimeout(forceExit)
          process.exit(0)
-@@ -1078,9 +1085,9 @@ function installShutdownHandlers(server: { stop: () => Promise<unknown> }) {
+@@ -1117,9 +1124,9 @@ function installShutdownHandlers(server: { stop: () => Promise<unknown> }) {
    // the server back, and must stop it the same way a signal does so plugins
    // and providers get to close. Like the signal handlers, it belongs to the
    // most recently constructed Server only.
@@ -2284,10 +2285,10 @@ index 3b7dabb9..4520a9b5 100644
    }
  }
 diff --git a/src/serverroutes.ts b/src/serverroutes.ts
-index 34fa90d4..fc72c544 100644
+index edd506f8c8..c4a2acca4a 100644
 --- a/src/serverroutes.ts
 +++ b/src/serverroutes.ts
-@@ -83,6 +83,7 @@ import {
+@@ -87,6 +87,7 @@ import {
    testedNodeVersions
  } from './version'
  import { Type } from '@sinclair/typebox'
@@ -2295,7 +2296,7 @@ index 34fa90d4..fc72c544 100644
  import { Value } from '@sinclair/typebox/value'
  import { HullTypeSchema, type HullType } from '@signalk/server-api/typebox'
  import { ManufacturerCodeValues } from '@canboat/ts-pgns'
-@@ -324,7 +325,7 @@ interface App
+@@ -356,7 +357,7 @@ interface App
      PluginManager,
      WithWrappedEmitter {
    webapps: Package[]
@@ -2304,7 +2305,7 @@ index 34fa90d4..fc72c544 100644
    logging: {
      clearLog: () => void
      rememberDebug: (r: boolean) => void
-@@ -519,8 +520,9 @@ module.exports = function (
+@@ -544,8 +545,9 @@ module.exports = function (
    app.put(`${SERVERROUTESPREFIX}/restart`, (req: Request, res: Response) => {
      if (app.securityStrategy.allowRestart(req)) {
        res.json('Restarting...')
@@ -2316,7 +2317,7 @@ index 34fa90d4..fc72c544 100644
      } else {
        res.status(401).json('Restart not allowed')
 diff --git a/test/deltacache-persistence.ts b/test/deltacache-persistence.ts
-index 3c22cbc1..12dd8df4 100644
+index 3c22cbc178..12dd8df457 100644
 --- a/test/deltacache-persistence.ts
 +++ b/test/deltacache-persistence.ts
 @@ -10,7 +10,8 @@ import {
@@ -2374,14 +2375,11 @@ index 3c22cbc1..12dd8df4 100644
    it('saves nothing when settings are reloaded in-process', async function () {
      const { server, sendDelta, stop } = await startServer({
        restoreOwnData: true
--- 
-2.43.0
 
-
-From 7872318a46ac20aaa4d27411c848ae105c2eeec7 Mon Sep 17 00:00:00 2001
+From a873fbd9ac4f065450886ee3b1d680c7d257d1a9 Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Wed, 18 Nov 2026 21:07:48 +0000
-Subject: [PATCH 07/10] fix: offer both restart choices when settings fail
+Subject: [PATCH 07/17] fix: offer both restart choices when settings fail
 
 ---
  packages/server-admin-ui/src/actions.ts       |  5 ++--
@@ -2393,7 +2391,7 @@ Subject: [PATCH 07/10] fix: offer both restart choices when settings fail
  6 files changed, 43 insertions(+), 10 deletions(-)
 
 diff --git a/packages/server-admin-ui/src/actions.ts b/packages/server-admin-ui/src/actions.ts
-index 57107d98..e36bf071 100644
+index ba589c2a1d..40a27462da 100644
 --- a/packages/server-admin-ui/src/actions.ts
 +++ b/packages/server-admin-ui/src/actions.ts
 @@ -36,8 +36,9 @@ export async function restartAction(): Promise<void> {
@@ -2409,7 +2407,7 @@ index 57107d98..e36bf071 100644
  }
  
 diff --git a/packages/server-admin-ui/src/components/RestartDialog/RestartDialog.test.tsx b/packages/server-admin-ui/src/components/RestartDialog/RestartDialog.test.tsx
-index 858178e4..20fb98f1 100644
+index 858178e4d6..20fb98f128 100644
 --- a/packages/server-admin-ui/src/components/RestartDialog/RestartDialog.test.tsx
 +++ b/packages/server-admin-ui/src/components/RestartDialog/RestartDialog.test.tsx
 @@ -59,6 +59,32 @@ describe('RestartDialog', () => {
@@ -2446,7 +2444,7 @@ index 858178e4..20fb98f1 100644
      const fetchMock = mockServer(false)
      render(<RestartDialog />)
 diff --git a/packages/server-admin-ui/src/components/RestartDialog/RestartDialog.tsx b/packages/server-admin-ui/src/components/RestartDialog/RestartDialog.tsx
-index 7529ad69..5aac7a36 100644
+index 7529ad69dd..5aac7a360b 100644
 --- a/packages/server-admin-ui/src/components/RestartDialog/RestartDialog.tsx
 +++ b/packages/server-admin-ui/src/components/RestartDialog/RestartDialog.tsx
 @@ -3,8 +3,11 @@ import Modal from 'react-bootstrap/Modal'
@@ -2495,7 +2493,7 @@ index 7529ad69..5aac7a36 100644
        </Modal.Footer>
      </Modal>
 diff --git a/packages/server-admin-ui/src/store/slices/appSlice.ts b/packages/server-admin-ui/src/store/slices/appSlice.ts
-index 25c4d3b1..d5fa3ae3 100644
+index 6e514d689f..15b7e58f63 100644
 --- a/packages/server-admin-ui/src/store/slices/appSlice.ts
 +++ b/packages/server-admin-ui/src/store/slices/appSlice.ts
 @@ -45,8 +45,8 @@ export type AppstoreView = 'All' | 'Installed' | 'Updates' | 'Installing'
@@ -2510,7 +2508,7 @@ index 25c4d3b1..d5fa3ae3 100644
  
  export interface HistoryProvidersState {
 diff --git a/src/deltacache.ts b/src/deltacache.ts
-index e26214e2..fa167cec 100644
+index ff19ae596f..f233eb6cf4 100644
 --- a/src/deltacache.ts
 +++ b/src/deltacache.ts
 @@ -805,7 +805,6 @@ export default class DeltaCache {
@@ -2522,7 +2520,7 @@ index e26214e2..fa167cec 100644
      this.restoredValues = []
    }
 diff --git a/src/deltacachePersistence.ts b/src/deltacachePersistence.ts
-index df657c36..85b13727 100644
+index df657c3679..85b13727ff 100644
 --- a/src/deltacachePersistence.ts
 +++ b/src/deltacachePersistence.ts
 @@ -66,7 +66,6 @@ export interface RestoreClock {
@@ -2533,14 +2531,11 @@ index df657c36..85b13727 100644
    saveCachedValues?: boolean
  }
  
--- 
-2.43.0
 
-
-From d3f39437b20ee0ea45b3d8a11c8c1711e6cccd65 Mon Sep 17 00:00:00 2001
+From bd7e5e30ed2a5ba011d0f566a28d770b459fc1dd Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Thu, 19 Nov 2026 04:32:29 +0000
-Subject: [PATCH 08/10] fix: save preferred sources and skip bad entries
+Subject: [PATCH 08/17] fix: save preferred sources and skip bad entries
 
 Only the preferred source of each path is saved, so restored values
 match the priority view. Saved entries with a malformed value are
@@ -2552,7 +2547,7 @@ falls back to the default.
  2 files changed, 119 insertions(+), 14 deletions(-)
 
 diff --git a/src/deltacachePersistence.ts b/src/deltacachePersistence.ts
-index 85b13727..197fee6c 100644
+index 85b13727ff..197fee6cbf 100644
 --- a/src/deltacachePersistence.ts
 +++ b/src/deltacachePersistence.ts
 @@ -81,6 +81,29 @@ function readBootId(): string | undefined {
@@ -2625,7 +2620,7 @@ index 85b13727..197fee6c 100644
    if (downtimeMs > maxAgeMs) {
      debug('Clock was set, dropping values restored after a long downtime')
 diff --git a/test/deltacache-persistence.ts b/test/deltacache-persistence.ts
-index 12dd8df4..ddbd1255 100644
+index 12dd8df457..ddbd1255e6 100644
 --- a/test/deltacache-persistence.ts
 +++ b/test/deltacache-persistence.ts
 @@ -267,6 +267,75 @@ describe('delta cache persistence', function () {
@@ -2772,14 +2767,11 @@ index 12dd8df4..ddbd1255 100644
        await restarted
        expect(
          fs.existsSync(deltaCacheFilePath(server.app.config.configPath))
--- 
-2.43.0
 
-
-From 7e5bf58b82dd8b1516af1d5a1d3ee54bafb66f83 Mon Sep 17 00:00:00 2001
+From 0506b11657d6e548d4ad3762ec08873a3272ac9c Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Thu, 19 Nov 2026 04:32:29 +0000
-Subject: [PATCH 09/10] fix: open one restart dialog on repeated clicks
+Subject: [PATCH 09/17] fix: open one restart dialog on repeated clicks
 
 ---
  packages/server-admin-ui/src/actions.ts          | 16 +++++++++++++---
@@ -2787,7 +2779,7 @@ Subject: [PATCH 09/10] fix: open one restart dialog on repeated clicks
  2 files changed, 29 insertions(+), 3 deletions(-)
 
 diff --git a/packages/server-admin-ui/src/actions.ts b/packages/server-admin-ui/src/actions.ts
-index e36bf071..94a8db26 100644
+index 40a27462da..82fb6dd23d 100644
 --- a/packages/server-admin-ui/src/actions.ts
 +++ b/packages/server-admin-ui/src/actions.ts
 @@ -27,19 +27,29 @@ export async function logoutAction(): Promise<void> {
@@ -2824,7 +2816,7 @@ index e36bf071..94a8db26 100644
  
  export function requestRestart(keepData: boolean): void {
 diff --git a/packages/server-admin-ui/src/components/RestartDialog/RestartDialog.test.tsx b/packages/server-admin-ui/src/components/RestartDialog/RestartDialog.test.tsx
-index 20fb98f1..d3426270 100644
+index 20fb98f128..d342627096 100644
 --- a/packages/server-admin-ui/src/components/RestartDialog/RestartDialog.test.tsx
 +++ b/packages/server-admin-ui/src/components/RestartDialog/RestartDialog.test.tsx
 @@ -75,6 +75,22 @@ describe('RestartDialog', () => {
@@ -2850,14 +2842,11 @@ index 20fb98f1..d3426270 100644
    it('names the dialog by its title', async () => {
      mockServer(true)
      render(<RestartDialog />)
--- 
-2.43.0
 
-
-From 97fe2c85744994874f7b2d78897abfe09b84e9ba Mon Sep 17 00:00:00 2001
+From 00509c19f176cc4e3938fe8bcd557646b1b00446 Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Thu, 19 Nov 2026 10:36:57 +0000
-Subject: [PATCH 10/10] fix: match preferred source by its canonical name
+Subject: [PATCH 10/17] fix: match preferred source by its canonical name
 
 preferredSources holds the canName form of the winning source, while a
 cached value may sit under its numeric alias. The preferred filter
@@ -2870,10 +2859,10 @@ Among several aliases of the winner the newest value is kept.
  2 files changed, 36 insertions(+), 2 deletions(-)
 
 diff --git a/src/deltacache.ts b/src/deltacache.ts
-index fa167cec..e1cf7162 100644
+index f233eb6cf4..1c729100f4 100644
 --- a/src/deltacache.ts
 +++ b/src/deltacache.ts
-@@ -1604,6 +1604,7 @@ export default class DeltaCache {
+@@ -1619,6 +1619,7 @@ export default class DeltaCache {
      deltas: NormalizedDelta[]
    ): NormalizedDelta[] {
      const byPath = new Map<string, NormalizedDelta>()
@@ -2881,7 +2870,7 @@ index fa167cec..e1cf7162 100644
      const result: NormalizedDelta[] = []
      for (const d of deltas) {
        // Defensive: getCachedDeltas(key=...) can surface non-leaf branch
-@@ -1625,8 +1626,15 @@ export default class DeltaCache {
+@@ -1640,8 +1641,15 @@ export default class DeltaCache {
          result.push(d)
          continue
        }
@@ -2900,7 +2889,7 @@ index fa167cec..e1cf7162 100644
          byPath.set(key, d)
        }
 diff --git a/test/deltacache-persistence.ts b/test/deltacache-persistence.ts
-index ddbd1255..037e662c 100644
+index ddbd1255e6..037e662c0b 100644
 --- a/test/deltacache-persistence.ts
 +++ b/test/deltacache-persistence.ts
 @@ -291,6 +291,32 @@ describe('delta cache persistence', function () {
@@ -2936,6 +2925,2215 @@ index ddbd1255..037e662c 100644
    it('treats an invalid maximum age as the default', function () {
      writeSaved(
        [
--- 
-2.43.0
 
+From e1895d4caed6b2fcfb6c313741997f261ac71c6f Mon Sep 17 00:00:00 2001
+From: KEGustafsson <ke.gustafsson@gmail.com>
+Date: Sat, 12 Dec 2026 08:58:35 +0000
+Subject: [PATCH 11/17] fix: save only values that arrived live
+
+A restored value that no live delta replaced was saved again on every
+clean stop, so a value its source no longer sends came back after each
+restart for good. Only values that arrived live during the run are now
+saved: a value whose source went quiet is kept over one restart, not
+forever. A null value, which a source sends to withdraw it, is not
+saved either.
+---
+ src/deltacache.ts              |  27 ++++-
+ src/deltacachePersistence.ts   |   8 +-
+ test/deltacache-persistence.ts | 215 +++++++++++++++++++++++++++++++++
+ 3 files changed, 243 insertions(+), 7 deletions(-)
+
+diff --git a/src/deltacache.ts b/src/deltacache.ts
+index 1c729100f4..685e1ab4cf 100644
+--- a/src/deltacache.ts
++++ b/src/deltacache.ts
+@@ -147,6 +147,10 @@ export default class DeltaCache {
+   cache: StringKeyed = {}
+   lastModifieds: StringKeyed = {}
+   private restoredValues: NormalizedDelta[] = []
++  // Restored values that no live delta has replaced yet. Only live values
++  // are saved for the next start, so a value whose source has gone quiet
++  // is kept over one restart, not forever.
++  private restoredMessages = new WeakSet<NormalizedDelta>()
+   app: SignalKServer
+   defaults: any
+   sourceDeltas: StringKeyed = {}
+@@ -763,6 +767,7 @@ export default class DeltaCache {
+       if (leaf[msg.$source] === undefined) {
+         leaf[msg.$source] = msg
+         this.restoredValues.push(msg)
++        this.restoredMessages.add(msg)
+       }
+       return true
+     }
+@@ -776,6 +781,9 @@ export default class DeltaCache {
+       leaf[key][msg.$source] ??= msg
+       restored = true
+     }
++    if (restored) {
++      this.restoredMessages.add(msg)
++    }
+     return restored
+   }
+ 
+@@ -1696,25 +1704,29 @@ export default class DeltaCache {
+     user?: string,
+     key?: string,
+     sourcePolicy?: 'preferred' | 'all',
+-    trusted = false
++    trusted = false,
++    liveOnly = false
+   ) {
+     return this.getCachedDeltasForContexts(
+       this.getMatchingContexts(contextFilter),
+       user,
+       key,
+       sourcePolicy,
+-      trusted
++      trusted,
++      liveOnly
+     )
+   }
+ 
+   // trusted skips the per-user read filter, for server-side readers that
+-  // already see the whole model
++  // already see the whole model. liveOnly leaves out restored values that
++  // no live delta has replaced.
+   getCachedDeltasForContexts(
+     contextNodes: CachedContexts,
+     user?: string,
+     key?: string,
+     sourcePolicy?: 'preferred' | 'all',
+-    trusted = false
++    trusted = false,
++    liveOnly = false
+   ) {
+     // Split the dotted path once per call — lodash _.get would re-parse
+     // it per context, and its 500-entry stringToPath memoize cache is
+@@ -1749,8 +1761,13 @@ export default class DeltaCache {
+       }
+     }
+ 
++    const candidates = liveOnly
++      ? deltas.filter((d) => !this.restoredMessages.has(d))
++      : deltas
+     const preferred =
+-      sourcePolicy === 'all' ? deltas : this.filterDeltasToPreferred(deltas)
++      sourcePolicy === 'all'
++        ? candidates
++        : this.filterDeltasToPreferred(candidates)
+ 
+     // ISO 8601 Zulu timestamps (as produced by new Date().toISOString() in
+     // handleMessage) are lexicographically sortable, so we can avoid
+diff --git a/src/deltacachePersistence.ts b/src/deltacachePersistence.ts
+index 197fee6cbf..9338c9b286 100644
+--- a/src/deltacachePersistence.ts
++++ b/src/deltacachePersistence.ts
+@@ -118,9 +118,13 @@ function isWorthSaving(delta: Delta): boolean {
+   if (!update || update.$source === BASE_DATA_SOURCE) {
+     return false
+   }
++  // A null value is a source withdrawing it; saving one would bring the
++  // path back after a restart.
+   return !(
+     'values' in update &&
+-    update.values.some((pv) => pv.path.startsWith(NOTIFICATIONS_PATH_PREFIX))
++    update.values.some(
++      (pv) => pv.value === null || pv.path.startsWith(NOTIFICATIONS_PATH_PREFIX)
++    )
+   )
+ }
+ 
+@@ -139,7 +143,7 @@ export async function saveDeltaCache(
+     ? () => true
+     : ({ context }) => context === app.selfContext
+   const deltas = app.deltaCache
+-    .getCachedDeltas(matcher, undefined, undefined, 'preferred', true)
++    .getCachedDeltas(matcher, undefined, undefined, 'preferred', true, true)
+     .filter(isWorthSaving)
+   const filePath = deltaCacheFilePath(app.config.configPath)
+   await mkdir(join(app.config.configPath, SERVERSTATEDIRNAME), {
+diff --git a/test/deltacache-persistence.ts b/test/deltacache-persistence.ts
+index 037e662c0b..b9612646fc 100644
+--- a/test/deltacache-persistence.ts
++++ b/test/deltacache-persistence.ts
+@@ -579,6 +579,128 @@ describe('delta cache persistence', function () {
+     })
+   })
+ 
++  describe('over several restarts', function () {
++    const SETTINGS = { restoreOwnData: true, restoreOtherVessels: true }
++    const FUEL = 'tanks.fuel.0.currentLevel'
++
++    async function restart(app: DeltaCachePersistenceApp) {
++      await saveDeltaCache(app)
++      const next = makeApp(SETTINGS)
++      restoreDeltaCache(next)
++      return next
++    }
++
++    function send(
++      app: DeltaCachePersistenceApp,
++      context: string,
++      pathName: string,
++      value: unknown,
++      $source = 'can0.35'
++    ) {
++      const timestamp = new Date().toISOString()
++      app.deltaCache.onValue({
++        context,
++        path: pathName,
++        value,
++        $source,
++        timestamp,
++        isMeta: false
++      } as unknown as Parameters<DeltaCache['onValue']>[0])
++      ;(app.signalk as FullSignalK).addDelta(
++        valueDelta(context, pathName, value, timestamp, $source)
++      )
++    }
++
++    function treeFuel(app: DeltaCachePersistenceApp) {
++      return (app.signalk as FullSignalK).retrieve().vessels[
++        'urn:mrn:imo:mmsi:230000001'
++      ]?.tanks?.fuel?.['0']?.currentLevel?.value
++    }
++
++    it('keeps a value whose source went quiet over one restart only', async function () {
++      const first = makeApp(SETTINGS)
++      send(first, SELF, FUEL, 0.62)
++
++      const second = await restart(first)
++      expect(cachedPaths(second, SELF)).to.deep.equal([
++        { path: FUEL, value: 0.62 }
++      ])
++      expect(treeFuel(second)).to.equal(0.62)
++
++      const third = await restart(second)
++      expect(cachedPaths(third, SELF)).to.deep.equal([])
++      expect(treeFuel(third)).to.equal(undefined)
++    })
++
++    it('keeps a value over every restart while its source keeps sending', async function () {
++      let app = makeApp(SETTINGS)
++      for (const level of [0.62, 0.61, 0.6]) {
++        send(app, SELF, FUEL, level)
++        app = await restart(app)
++        expect(cachedPaths(app, SELF)).to.deep.equal([
++          { path: FUEL, value: level }
++        ])
++        expect(treeFuel(app)).to.equal(level)
++      }
++    })
++
++    it('does not bring back a value its source withdrew', async function () {
++      const first = makeApp(SETTINGS)
++      send(first, SELF, FUEL, 0.62)
++      send(first, SELF, FUEL, null)
++
++      const second = await restart(first)
++      expect(cachedPaths(second, SELF)).to.deep.equal([])
++      expect(treeFuel(second)).to.equal(undefined)
++    })
++
++    it('does not bring back a restored value withdrawn after the restart', async function () {
++      const first = makeApp(SETTINGS)
++      send(first, SELF, FUEL, 0.62)
++      const second = await restart(first)
++      send(second, SELF, FUEL, null)
++
++      const third = await restart(second)
++      expect(cachedPaths(third, SELF)).to.deep.equal([])
++    })
++
++    it('saves a live source in place of a restored one', async function () {
++      const first = makeApp(SETTINGS)
++      send(first, SELF, FUEL, 0.62, 'can0.35')
++      const second = await restart(first)
++      send(second, SELF, FUEL, 0.58, 'nmea0.II')
++
++      const third = await restart(second)
++      expect(cachedPaths(third, SELF)).to.deep.equal([
++        { path: FUEL, value: 0.58 }
++      ])
++    })
++
++    it('lets another vessel that stopped reporting go after one restart', async function () {
++      const first = makeApp(SETTINGS)
++      send(first, OTHER, 'navigation.speedOverGround', 3.1)
++      send(first, OTHER, '', { name: 'Havfrue' })
++
++      const second = await restart(first)
++      expect(cachedPaths(second, OTHER)).to.have.length(2)
++
++      const third = await restart(second)
++      expect(cachedPaths(third, OTHER)).to.deep.equal([])
++    })
++
++    it('starts clean after a restart with no data', async function () {
++      const first = makeApp(SETTINGS)
++      send(first, SELF, FUEL, 0.62)
++      const second = await restart(first)
++
++      // Restart with no data stops without saving.
++      const third = makeApp(SETTINGS)
++      restoreDeltaCache(third)
++      expect(cachedPaths(second, SELF)).to.have.length(1)
++      expect(cachedPaths(third, SELF)).to.deep.equal([])
++    })
++  })
++
+   it('starts empty when the saved file is broken', function () {
+     fs.mkdirSync(path.dirname(deltaCacheFilePath(configPath)), {
+       recursive: true
+@@ -638,6 +760,99 @@ describe('delta cache persistence across a server restart', function () {
+     }
+   }
+ 
++  describe('over a chain of restarts', function () {
++    const FUEL_URL = '/signalk/v1/api/vessels/self/tanks/fuel/0/currentLevel'
++    const settings = { interfaces: { plugins: true }, restoreOwnData: true }
++
++    async function startNext() {
++      const port = await freeport()
++      const server = await startServerP(port, false, { settings })
++      const host = `http://localhost:${port}`
++      return {
++        stop: () => server.stop(),
++        sendFuel: (value: number | null) =>
++          fetch(`${host}/signalk/v1/api/_test/delta`, {
++            method: 'POST',
++            headers: { 'Content-Type': 'application/json' },
++            body: JSON.stringify({
++              updates: [
++                { values: [{ path: 'tanks.fuel.0.currentLevel', value }] }
++              ]
++            })
++          }),
++        fuel: async () => {
++          const res = await fetch(`${host}${FUEL_URL}`)
++          if (res.status === 404) {
++            return undefined
++          }
++          expect(res.status).to.equal(200)
++          return (await res.json()).value
++        }
++      }
++    }
++
++    async function firstRun(
++      send: (s: Awaited<ReturnType<typeof startServer>>) => Promise<unknown>
++    ) {
++      const first = await startServer({ restoreOwnData: true })
++      await send(first)
++      await first.stop()
++    }
++
++    it('forgets a value its source stopped sending after one restart', async function () {
++      await firstRun((s) => s.sendDelta('tanks.fuel.0.currentLevel', 0.62))
++
++      const second = await startNext()
++      try {
++        expect(await second.fuel()).to.equal(0.62)
++      } finally {
++        await second.stop()
++      }
++
++      const third = await startNext()
++      try {
++        expect(await third.fuel()).to.equal(undefined)
++      } finally {
++        await third.stop()
++      }
++    })
++
++    it('keeps a value its source keeps sending', async function () {
++      await firstRun((s) => s.sendDelta('tanks.fuel.0.currentLevel', 0.62))
++
++      const second = await startNext()
++      try {
++        await second.sendFuel(0.6)
++      } finally {
++        await second.stop()
++      }
++
++      const third = await startNext()
++      try {
++        expect(await third.fuel()).to.equal(0.6)
++      } finally {
++        await third.stop()
++      }
++    })
++
++    it('does not bring back a value its source withdrew', async function () {
++      await firstRun(async (s) => {
++        await s.sendDelta('tanks.fuel.0.currentLevel', 0.62)
++        await s.sendDelta(
++          'tanks.fuel.0.currentLevel',
++          null as unknown as number
++        )
++      })
++
++      const second = await startNext()
++      try {
++        expect(await second.fuel()).to.equal(undefined)
++      } finally {
++        await second.stop()
++      }
++    })
++  })
++
+   it('serves own vessel values saved by the previous run', async function () {
+     expect(await restartedValue(true)).to.equal(0.62)
+   })
+
+From b9e871233202ec100d68c1a4bfbbbb246f845509 Mon Sep 17 00:00:00 2001
+From: KEGustafsson <ke.gustafsson@gmail.com>
+Date: Sat, 12 Dec 2026 09:47:21 +0000
+Subject: [PATCH 12/17] fix(admin-ui): open restart dialog if settings stall
+
+A settings lookup that never answers would leave every later Restart
+click waiting on it. The lookup now times out and the dialog opens with
+both choices, as it does when the lookup fails.
+---
+ packages/server-admin-ui/src/actions.ts       |  6 +++-
+ .../RestartDialog/RestartDialog.test.tsx      | 28 +++++++++++++++++++
+ 2 files changed, 33 insertions(+), 1 deletion(-)
+
+diff --git a/packages/server-admin-ui/src/actions.ts b/packages/server-admin-ui/src/actions.ts
+index 82fb6dd23d..245021fb63 100644
+--- a/packages/server-admin-ui/src/actions.ts
++++ b/packages/server-admin-ui/src/actions.ts
+@@ -30,6 +30,9 @@ export async function logoutAction(): Promise<void> {
+ // Repeated clicks while the settings load share one lookup, so a late
+ // answer cannot reopen a dialog that was already cancelled.
+ let pendingRestartDialog: Promise<void> | undefined
++// A server that does not answer still gets its restart dialog, with both
++// choices.
++const RESTART_SETTINGS_TIMEOUT_MS = 3000
+ 
+ /**
+  * Ask before restarting. When the server keeps its latest values over a
+@@ -37,7 +40,8 @@ let pendingRestartDialog: Promise<void> | undefined
+  */
+ export function restartAction(): Promise<void> {
+   pendingRestartDialog ??= fetch(`${window.serverRoutesPrefix}/settings`, {
+-    credentials: 'include'
++    credentials: 'include',
++    signal: AbortSignal.timeout(RESTART_SETTINGS_TIMEOUT_MS)
+   })
+     .then((res) => (res.ok ? res.json() : undefined))
+     .then((settings) => settings?.options?.restoreOwnData)
+diff --git a/packages/server-admin-ui/src/components/RestartDialog/RestartDialog.test.tsx b/packages/server-admin-ui/src/components/RestartDialog/RestartDialog.test.tsx
+index d342627096..49e8e3aa41 100644
+--- a/packages/server-admin-ui/src/components/RestartDialog/RestartDialog.test.tsx
++++ b/packages/server-admin-ui/src/components/RestartDialog/RestartDialog.test.tsx
+@@ -35,6 +35,7 @@ describe('RestartDialog', () => {
+ 
+   afterEach(() => {
+     vi.unstubAllGlobals()
++    vi.restoreAllMocks()
+   })
+ 
+   it('offers to restart with or without data when data is kept', async () => {
+@@ -75,6 +76,33 @@ describe('RestartDialog', () => {
+     ).toBeDefined()
+   })
+ 
++  it('offers both choices when the settings lookup times out', async () => {
++    const timeout = new AbortController()
++    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeout.signal)
++    vi.stubGlobal(
++      'fetch',
++      vi.fn(
++        (_url: string, init?: RequestInit) =>
++          new Promise((_resolve, reject) => {
++            init?.signal?.addEventListener('abort', () =>
++              reject(init.signal?.reason)
++            )
++          })
++      )
++    )
++    render(<RestartDialog />)
++    const opening = restartAction()
++    timeout.abort(new DOMException('timed out', 'TimeoutError'))
++    await opening
++
++    expect(
++      await screen.findByRole('button', { name: 'Restart with no data' })
++    ).toBeDefined()
++    expect(
++      screen.getByRole('button', { name: 'Restart, keep data' })
++    ).toBeDefined()
++  })
++
+   it('opens once when Restart is clicked again while settings load', async () => {
+     const fetchMock = mockServer(true)
+     render(<RestartDialog />)
+
+From f2ab8ac15f48af06df36b715694f12f77f1e2d35 Mon Sep 17 00:00:00 2001
+From: KEGustafsson <ke.gustafsson@gmail.com>
+Date: Sat, 12 Dec 2026 09:47:22 +0000
+Subject: [PATCH 13/17] feat: add async owner-only atomic write
+
+The queued atomicWriteFile and atomicWriteOwnerOnlyFileSync share one
+temp-file writer, so an asynchronous caller can keep a file private to
+its owner without blocking the event loop.
+---
+ src/atomicWrite.ts   | 42 ++++++++++++++++++++++++++++++++++++------
+ test/atomic-write.ts | 25 ++++++++++++++++++++++++-
+ 2 files changed, 60 insertions(+), 7 deletions(-)
+
+diff --git a/src/atomicWrite.ts b/src/atomicWrite.ts
+index 5343cc4725..beda3bd44e 100644
+--- a/src/atomicWrite.ts
++++ b/src/atomicWrite.ts
+@@ -12,6 +12,10 @@ function uniqueTmpPath(filePath: string): string {
+   return `${filePath}.${process.pid}.${tmpCounter++}.tmp`
+ }
+ 
++function randomTmpPath(filePath: string): string {
++  return `${filePath}.${randomBytes(TMP_SUFFIX_BYTES).toString('hex')}.tmp`
++}
++
+ /**
+  * Synchronous variant, used at boot and by runtime handlers alike. It
+  * cannot join the async write queue, so callers must never let it overlap
+@@ -38,7 +42,7 @@ export function atomicWriteOwnerOnlyFileSync(
+   filePath: string,
+   data: string
+ ): void {
+-  const tmp = `${filePath}.${randomBytes(TMP_SUFFIX_BYTES).toString('hex')}.tmp`
++  const tmp = randomTmpPath(filePath)
+   try {
+     fs.writeFileSync(tmp, data, { mode: OWNER_ONLY_MODE, flag: 'wx' })
+     fs.renameSync(tmp, filePath)
+@@ -50,10 +54,14 @@ export function atomicWriteOwnerOnlyFileSync(
+   }
+ }
+ 
+-async function writeViaOwnTmp(filePath: string, data: string): Promise<void> {
+-  const tmp = uniqueTmpPath(filePath)
++async function writeViaTmp(
++  tmp: string,
++  filePath: string,
++  data: string,
++  options?: fs.WriteFileOptions
++): Promise<void> {
+   try {
+-    await fs.promises.writeFile(tmp, data)
++    await fs.promises.writeFile(tmp, data, options)
+     await fs.promises.rename(tmp, filePath)
+   } catch (err) {
+     try {
+@@ -68,9 +76,12 @@ async function writeViaOwnTmp(filePath: string, data: string): Promise<void> {
+ // promise never rejects; each caller observes only its own failure.
+ const writeQueues = new Map<string, Promise<void>>()
+ 
+-export function atomicWriteFile(filePath: string, data: string): Promise<void> {
++function enqueueWrite(
++  filePath: string,
++  writeNow: () => Promise<void>
++): Promise<void> {
+   const previous = writeQueues.get(filePath) ?? Promise.resolve()
+-  const write = previous.then(() => writeViaOwnTmp(filePath, data))
++  const write = previous.then(writeNow)
+   const settled: Promise<void> = write
+     .catch(() => undefined)
+     .then(() => {
+@@ -81,3 +92,22 @@ export function atomicWriteFile(filePath: string, data: string): Promise<void> {
+   writeQueues.set(filePath, settled)
+   return write
+ }
++
++export function atomicWriteFile(filePath: string, data: string): Promise<void> {
++  return enqueueWrite(filePath, () =>
++    writeViaTmp(uniqueTmpPath(filePath), filePath, data)
++  )
++}
++
++/** Asynchronous variant of atomicWriteOwnerOnlyFileSync. */
++export function atomicWriteOwnerOnlyFile(
++  filePath: string,
++  data: string
++): Promise<void> {
++  return enqueueWrite(filePath, () =>
++    writeViaTmp(randomTmpPath(filePath), filePath, data, {
++      mode: OWNER_ONLY_MODE,
++      flag: 'wx'
++    })
++  )
++}
+diff --git a/test/atomic-write.ts b/test/atomic-write.ts
+index 731312a208..4cf8889634 100644
+--- a/test/atomic-write.ts
++++ b/test/atomic-write.ts
+@@ -2,7 +2,11 @@ import { expect } from 'chai'
+ import fs from 'fs'
+ import os from 'os'
+ import path from 'path'
+-import { atomicWriteFile, atomicWriteFileSync } from '../src/atomicWrite'
++import {
++  atomicWriteFile,
++  atomicWriteFileSync,
++  atomicWriteOwnerOnlyFile
++} from '../src/atomicWrite'
+ 
+ describe('atomicWrite', () => {
+   let dir: string
+@@ -72,4 +76,23 @@ describe('atomicWrite', () => {
+     expect(fs.readFileSync(file, 'utf8')).to.equal('sync-content')
+     expect(fs.readdirSync(dir)).to.deep.equal(['config.json'])
+   })
++
++  it('atomicWriteOwnerOnlyFile replaces a readable file with an owner-only one', async function () {
++    if (process.platform === 'win32') {
++      this.skip()
++    }
++    const OWNER_ONLY_MODE = 0o600
++    const PERMISSION_BITS = 0o777
++    const file = path.join(dir, 'state.json')
++    fs.writeFileSync(file, 'old', { mode: 0o644 })
++
++    await Promise.all([
++      atomicWriteOwnerOnlyFile(file, 'first'),
++      atomicWriteOwnerOnlyFile(file, 'second')
++    ])
++
++    expect(fs.readFileSync(file, 'utf8')).to.equal('second')
++    expect(fs.statSync(file).mode & PERMISSION_BITS).to.equal(OWNER_ONLY_MODE)
++    expect(fs.readdirSync(dir)).to.deep.equal(['state.json'])
++  })
+ })
+
+From 27a2b140ceed240d2d5e680c8e6a2864e6fb2439 Mon Sep 17 00:00:00 2001
+From: KEGustafsson <ke.gustafsson@gmail.com>
+Date: Sat, 12 Dec 2026 09:47:22 +0000
+Subject: [PATCH 14/17] fix: harden saving and restoring cached values
+
+- Restored paths are announced to the stream bundle, so a client that
+  subscribes to them explicitly gets the restored value replayed, as it
+  does for any path with live data.
+- Values that are not in the data tree (v2 deltas) are saved apart and
+  restored into the cache only.
+- Other vessels means vessels.* on both save and restore; aids to
+  navigation, aircraft and other contexts are not kept.
+- The snapshot is written owner-only, and within a time budget taken
+  from the interface stop time, so a stalled disk cannot use up the
+  shutdown. Nothing is written once the budget has run out.
+- A stop that keeps no data removes any snapshot saved earlier.
+- After a reboot the clock is followed until nothing restored is left:
+  every clock step re-ages restored contexts by their real time, and a
+  later step that shows a long downtime still drops the values.
+- Dropping a restored value checks the cache and the data tree each on
+  its own, and finds the tree value under the source id the tree uses.
+- Aliases of the preferred source are compared by parsed timestamp.
+- The settings route reports the maximum age in use.
+---
+ src/deltacache.ts              |  98 ++++++-
+ src/deltacachePersistence.ts   | 254 ++++++++++++----
+ src/index.ts                   |  19 +-
+ src/serverroutes.ts            |   9 +-
+ test/deltacache-persistence.ts | 514 +++++++++++++++++++++++++++++----
+ 5 files changed, 770 insertions(+), 124 deletions(-)
+
+diff --git a/src/deltacache.ts b/src/deltacache.ts
+index 685e1ab4cf..a1c08d99eb 100644
+--- a/src/deltacache.ts
++++ b/src/deltacache.ts
+@@ -29,6 +29,7 @@ import {
+   Delta,
+   FORBIDDEN_PATH_KEYS,
+   NormalizedDelta,
++  Path,
+   SourceRef
+ } from '@signalk/server-api'
+ import { isFanOutPriorities, sourceRefIdentity } from './deltaPriority'
+@@ -152,6 +153,7 @@ export default class DeltaCache {
+   // is kept over one restart, not forever.
+   private restoredMessages = new WeakSet<NormalizedDelta>()
+   app: SignalKServer
++  private streambundle: StreamBundle
+   defaults: any
+   sourceDeltas: StringKeyed = {}
+   cachedContextPaths: {
+@@ -190,6 +192,7 @@ export default class DeltaCache {
+ 
+   constructor(app: SignalKServer, streambundle: StreamBundle) {
+     this.app = app
++    this.streambundle = streambundle
+     streambundle.keys.onValue((key) => {
+       if (this.subscribedPaths.has(key)) return
+       this.subscribedPaths.add(key)
+@@ -768,6 +771,9 @@ export default class DeltaCache {
+         leaf[msg.$source] = msg
+         this.restoredValues.push(msg)
+         this.restoredMessages.add(msg)
++        // Subscriptions replay cached values only for paths the stream
++        // bundle knows, and a restored path has had no live delta yet.
++        this.streambundle.getBus(msg.path as Path)
+       }
+       return true
+     }
+@@ -789,25 +795,22 @@ export default class DeltaCache {
+ 
+   /**
+    * Remove the restored values that live data has not replaced yet, from
+-   * both the cache and the FullSignalK tree. A live value from the same
+-   * source replaces the cached message object and carries a newer
+-   * timestamp, so it is never removed.
++   * both the cache and the FullSignalK tree. Each store is checked on its
++   * own, as a live value can replace a restored one in one store only,
++   * for example under another alias of the same source.
+    */
+   dropRestoredValues() {
+-    const root = (this.app.signalk as any)?.root ?? {}
++    const root = this.fullTreeRoot()
+     for (const msg of this.restoredValues) {
+       const parts = this.getContextAndPathParts(msg)
+       const leaf = getLeafObject(this.cache, parts, false)
+-      if (leaf?.[msg.$source] !== msg) continue
+-      delete leaf[msg.$source]
++      if (leaf?.[msg.$source] === msg) {
++        delete leaf[msg.$source]
++      }
+       const treeLeaf = getLeafObject(root, parts, false)
+-      const treeEntry = treeLeaf?.values
+-        ? treeLeaf.values[msg.$source]
+-        : treeLeaf?.$source === msg.$source
+-          ? treeLeaf
+-          : undefined
+-      if (treeEntry?.timestamp === msg.timestamp) {
+-        pruneSourceFromLeaf(treeLeaf, msg.$source)
++      const treeSourceId = fullTreeSourceId(msg)
++      if (fullTreeEntry(treeLeaf, treeSourceId)?.timestamp === msg.timestamp) {
++        pruneSourceFromLeaf(treeLeaf, treeSourceId)
+       }
+     }
+     this.restoredValues = []
+@@ -817,6 +820,51 @@ export default class DeltaCache {
+     this.restoredValues = []
+   }
+ 
++  /**
++   * How many restored values are still in the cache, not yet replaced by
++   * live data or pruned with their context.
++   */
++  countRestoredValues(): number {
++    this.restoredValues = this.restoredValues.filter(
++      (msg) =>
++        getLeafObject(this.cache, this.getContextAndPathParts(msg), false)?.[
++          msg.$source
++        ] === msg
++    )
++    return this.restoredValues.length
++  }
++
++  /**
++   * Whether the FullSignalK tree holds this cached value. v2 deltas are
++   * cached but kept out of the tree, so a restore must not put them there.
++   */
++  isInFullTree(delta: Delta): boolean {
++    const update = delta.updates?.[0]
++    if (!update || !('values' in update)) {
++      return false
++    }
++    const path = update.values?.[0]?.path
++    if (typeof path !== 'string' || typeof delta.context !== 'string') {
++      return false
++    }
++    if (path.length === 0) {
++      return true
++    }
++    const treeLeaf = getLeafObject(
++      this.fullTreeRoot(),
++      delta.context.split('.').concat(path.split('.')),
++      false
++    )
++    return (
++      fullTreeEntry(treeLeaf, fullTreeSourceId(update))?.timestamp ===
++      update.timestamp
++    )
++  }
++
++  private fullTreeRoot(): StringKeyed {
++    return (this.app.signalk as { root?: StringKeyed } | undefined)?.root ?? {}
++  }
++
+   setSourceDelta(key: string, delta: any) {
+     // Deduplicate by canName: if a different key already exists for the
+     // same canName (e.g. a device moved from address 254 to its final
+@@ -1654,7 +1702,10 @@ export default class DeltaCache {
+       // the winner the newest value is kept, whatever the cache order.
+       if (this.canonicaliseSourceRef(d.$source) === preferred) {
+         const kept = byPath.get(key)
+-        if (!hasPreferred.has(key) || (kept && d.timestamp > kept.timestamp)) {
++        if (
++          !hasPreferred.has(key) ||
++          (kept && Date.parse(d.timestamp) > Date.parse(kept.timestamp))
++        ) {
+           byPath.set(key, d)
+           hasPreferred.add(key)
+         }
+@@ -1895,6 +1946,25 @@ function getLeafObject(
+  * REST and WS-replay views keep serving stale values for the evicted
+  * source even though the deltacache is empty.
+  */
++// FullSignalK keys a value by the id of its source object, which can
++// differ from the $source the cache uses.
++function fullTreeSourceId(update: {
++  source?: unknown
++  $source?: string
++}): string {
++  return getSourceId(update.source || update.$source)
++}
++
++function fullTreeEntry(
++  treeLeaf: StringKeyed | null | undefined,
++  treeSourceId: string
++): StringKeyed | undefined {
++  if (treeLeaf?.values) {
++    return treeLeaf.values[treeSourceId]
++  }
++  return treeLeaf?.$source === treeSourceId ? treeLeaf : undefined
++}
++
+ function pruneSourceFromLeaf(node: any, sourceRef: string): void {
+   // Multi-source leaf: { values: { <sourceRef>: {...}, ... }, ... }
+   if (node.values && typeof node.values === 'object') {
+diff --git a/src/deltacachePersistence.ts b/src/deltacachePersistence.ts
+index 9338c9b286..dbef8f758f 100644
+--- a/src/deltacachePersistence.ts
++++ b/src/deltacachePersistence.ts
+@@ -1,10 +1,10 @@
+-import { mkdir } from 'fs/promises'
++import { mkdir, rm } from 'fs/promises'
+ import { readFileSync, unlinkSync } from 'fs'
+ import { uptime } from 'os'
+ import { join } from 'path'
+ import { performance } from 'perf_hooks'
+ import { Delta, FullSignalK } from '@signalk/server-api'
+-import { atomicWriteFile } from './atomicWrite'
++import { atomicWriteOwnerOnlyFile } from './atomicWrite'
+ import { createDebug } from './debug'
+ import type DeltaCache from './deltacache'
+ import { SERVERSTATEDIRNAME } from './serverstate/store'
+@@ -30,6 +30,9 @@ const BASE_DATA_SOURCE = 'defaults'
+ // An alarm is an event rather than a measurement, and a restored one would
+ // lack the state the notification manager keeps for clearing it.
+ const NOTIFICATIONS_PATH_PREFIX = 'notifications.'
++// Other contexts, such as aids to navigation or aircraft, are not covered
++// by the other vessels setting.
++const VESSELS_CONTEXT_PREFIX = 'vessels.'
+ 
+ export interface DeltaCachePersistenceApp {
+   config: {
+@@ -43,7 +46,7 @@ export interface DeltaCachePersistenceApp {
+   }
+   selfContext: string
+   deltaCache: DeltaCache
+-  signalk: Pick<FullSignalK, 'restoreDelta'>
++  signalk: Pick<FullSignalK, 'restoreDelta' | 'lastModifieds'>
+ }
+ 
+ /**
+@@ -56,13 +59,28 @@ interface SavedDeltaCache {
+   bootId?: string
+   uptimeSeconds: number
+   deltas: Delta[]
++  // v2 values, which live in the cache but not in the FullSignalK tree
++  cacheOnlyDeltas?: Delta[]
+ }
+ 
+-/** When a restore happened, to work out the real downtime once the clock is set. */
++/**
++ * When a restore happened, to work out the real downtime and the real age
++ * of the restored contexts once the clock is set.
++ */
+ export interface RestoreClock {
+   savedAt: number
+   restoredAt: number
+   restoredAtMonotonic: number
++  appliedStepMs: number
++  contexts: Map<string, RestoredContext>
++}
++
++interface RestoredContext {
++  // The latest saved timestamp of the context's values
++  latestMs: number
++  // What the context was given as its last-modified time, until live data
++  // or pruning changes it
++  lastModified: number
+ }
+ 
+ export interface StopOptions {
+@@ -81,15 +99,33 @@ function readBootId(): string | undefined {
+   }
+ }
+ 
++/** The maximum age in use: an invalid setting falls back to the default. */
++export function effectiveRestoreMaxAgeMinutes(
++  minutes: number | undefined
++): number {
++  return typeof minutes === 'number' && Number.isFinite(minutes) && minutes > 0
++    ? minutes
++    : DEFAULT_RESTORE_MAX_AGE_MINUTES
++}
++
+ function restoreMaxAgeMs(minutes: number | undefined): number {
+-  const validMinutes =
+-    typeof minutes === 'number' && Number.isFinite(minutes) && minutes > 0
+-      ? minutes
+-      : DEFAULT_RESTORE_MAX_AGE_MINUTES
+-  return validMinutes * MS_PER_MINUTE
++  return effectiveRestoreMaxAgeMinutes(minutes) * MS_PER_MINUTE
+ }
+ 
+-function isRestorable(delta: Delta): boolean {
++function isKeptContext(
++  context: string,
++  selfContext: string,
++  restoreOtherVessels: boolean | undefined
++): boolean {
++  return (
++    context === selfContext ||
++    (restoreOtherVessels === true && context.startsWith(VESSELS_CONTEXT_PREFIX))
++  )
++}
++
++function isRestorable(
++  delta: Delta
++): delta is Delta & { context: NonNullable<Delta['context']> } {
+   return (
+     typeof delta?.context === 'string' &&
+     Array.isArray(delta.updates) &&
+@@ -109,7 +145,9 @@ function isSavedDeltaCache(data: unknown): data is SavedDeltaCache {
+   return (
+     typeof saved?.savedAt === 'number' &&
+     typeof saved.uptimeSeconds === 'number' &&
+-    Array.isArray(saved.deltas)
++    Array.isArray(saved.deltas) &&
++    (saved.cacheOnlyDeltas === undefined ||
++      Array.isArray(saved.cacheOnlyDeltas))
+   )
+ }
+ 
+@@ -130,33 +168,79 @@ function isWorthSaving(delta: Delta): boolean {
+ 
+ /**
+  * Save the cached values on a clean stop so that the next start can
+- * restore them.
++ * restore them. Nothing is written once the signal is aborted.
+  */
+ export async function saveDeltaCache(
+-  app: DeltaCachePersistenceApp
++  app: DeltaCachePersistenceApp,
++  signal?: AbortSignal
+ ): Promise<void> {
+   const { restoreOwnData, restoreOtherVessels } = app.config.settings
+   if (!restoreOwnData) {
+     return
+   }
+-  const matcher: ContextMatcher = restoreOtherVessels
+-    ? () => true
+-    : ({ context }) => context === app.selfContext
+-  const deltas = app.deltaCache
+-    .getCachedDeltas(matcher, undefined, undefined, 'preferred', true, true)
+-    .filter(isWorthSaving)
++  const matcher: ContextMatcher = ({ context }) =>
++    isKeptContext(context, app.selfContext, restoreOtherVessels)
++  const deltas: Delta[] = []
++  const cacheOnlyDeltas: Delta[] = []
++  for (const delta of app.deltaCache.getCachedDeltas(
++    matcher,
++    undefined,
++    undefined,
++    'preferred',
++    true,
++    true
++  )) {
++    if (isWorthSaving(delta)) {
++      ;(app.deltaCache.isInFullTree(delta) ? deltas : cacheOnlyDeltas).push(
++        delta
++      )
++    }
++  }
+   const filePath = deltaCacheFilePath(app.config.configPath)
+   await mkdir(join(app.config.configPath, SERVERSTATEDIRNAME), {
+     recursive: true
+   })
++  signal?.throwIfAborted()
+   const saved: SavedDeltaCache = {
+     savedAt: Date.now(),
+     bootId: readBootId(),
+     uptimeSeconds: uptime(),
+-    deltas
++    deltas,
++    cacheOnlyDeltas
+   }
+-  await atomicWriteFile(filePath, JSON.stringify(saved))
+-  debug('Saved %d cached values to %s', deltas.length, filePath)
++  // Positions of the own vessel and of others are not for other local
++  // users to read.
++  await atomicWriteOwnerOnlyFile(filePath, JSON.stringify(saved))
++  debug(
++    'Saved %d cached values to %s',
++    deltas.length + cacheOnlyDeltas.length,
++    filePath
++  )
++}
++
++/**
++ * Save as saveDeltaCache does, but give up after timeoutMs, so that a
++ * stalled disk cannot use up the time a shutdown has.
++ */
++export function saveDeltaCacheWithin(
++  app: DeltaCachePersistenceApp,
++  timeoutMs: number
++): Promise<void> {
++  const signal = AbortSignal.timeout(timeoutMs)
++  const timedOut = new Promise<never>((_resolve, reject) => {
++    signal.addEventListener('abort', () => reject(signal.reason), {
++      once: true
++    })
++  })
++  return Promise.race([saveDeltaCache(app, signal), timedOut])
++}
++
++/**
++ * Remove a file saved earlier, so that a stop that keeps no data is not
++ * followed by a start that restores it.
++ */
++export function removeSavedDeltaCache(configPath: string): Promise<void> {
++  return rm(deltaCacheFilePath(configPath), { force: true })
+ }
+ 
+ /**
+@@ -218,43 +302,58 @@ export function restoreDeltaCache(app: DeltaCachePersistenceApp): void {
+     return
+   }
+ 
+-  const { deltas } = saved
+   const oldestOtherVesselMs =
+     now -
+     (pruneContextsMinutes || DEFAULT_PRUNE_CONTEXTS_MINUTES) * MS_PER_MINUTE
+-  for (const delta of deltas as Delta[]) {
+-    if (!isRestorable(delta)) {
+-      continue
++  const contexts = new Map<string, RestoredContext>()
++  const restore = (delta: Delta, intoFullTree: boolean) => {
++    if (
++      !isRestorable(delta) ||
++      !isKeptContext(delta.context, app.selfContext, restoreOtherVessels)
++    ) {
++      return
+     }
+     const isSelf = delta.context === app.selfContext
+-    if (!isSelf && !restoreOtherVessels) {
+-      continue
+-    }
+-    const timestampMs = Date.parse(delta?.updates?.[0]?.timestamp ?? '')
++    const timestampMs = Date.parse(delta.updates?.[0]?.timestamp ?? '')
+     if (!Number.isFinite(timestampMs)) {
+-      continue
++      return
+     }
+     if (!isSelf && timestampMs < oldestOtherVesselMs) {
+-      continue
++      return
++    }
++    // The own vessel counts as modified at the restore.
++    const latestMs = isSelf ? Number.POSITIVE_INFINITY : timestampMs
++    const lastModified = restoredLastModified(latestMs, now)
++    if (!app.deltaCache.restoreDelta(delta, lastModified)) {
++      return
+     }
+-    // Other vessels age out by their last real update, so a restored AIS
+-    // target is pruned as if the server had never stopped. A timestamp in
+-    // the future is capped so that it cannot keep a target forever.
+-    const lastModified = isSelf ? now : Math.min(timestampMs, now)
+-    if (app.deltaCache.restoreDelta(delta, lastModified)) {
++    if (intoFullTree) {
+       app.signalk.restoreDelta(delta, lastModified)
+     }
++    const known = contexts.get(delta.context)
++    contexts.set(delta.context, {
++      latestMs: Math.max(known?.latestMs ?? latestMs, latestMs),
++      lastModified: Math.max(known?.lastModified ?? lastModified, lastModified)
++    })
++  }
++  for (const delta of saved.deltas) {
++    restore(delta, true)
++  }
++  for (const delta of saved.cacheOnlyDeltas ?? []) {
++    restore(delta, false)
+   }
+-  debug('Restored %d cached values', deltas.length)
++  debug('Restored values of %d contexts', contexts.size)
+ 
+-  if (sameBoot) {
++  if (sameBoot || contexts.size === 0) {
+     app.deltaCache.forgetRestoredValues()
+     return
+   }
+   const clock: RestoreClock = {
+     savedAt: saved.savedAt,
+     restoredAt: now,
+-    restoredAtMonotonic: performance.now()
++    restoredAtMonotonic: performance.now(),
++    appliedStepMs: 0,
++    contexts
+   }
+   const timer = setInterval(() => {
+     if (checkRestoreClock(app, clock)) {
+@@ -265,10 +364,12 @@ export function restoreDeltaCache(app: DeltaCachePersistenceApp): void {
+ }
+ 
+ /**
+- * Once the wall clock has been set, the real time of the restore is known.
+- * If the server was off for longer than the maximum age after all, the
+- * restored values that live data has not replaced are dropped. Returns
+- * whether the check is done.
++ * Follow the wall clock after a restore that came after a reboot. Each
++ * time the clock is set, by NTP or a GNSS time source, possibly more than
++ * once, the restored contexts are aged by the real time, and if the server
++ * was off for longer than the maximum age after all, the restored values
++ * that live data has not replaced are dropped. Returns whether there is
++ * nothing left to follow.
+  */
+ export function checkRestoreClock(
+   app: DeltaCachePersistenceApp,
+@@ -278,16 +379,61 @@ export function checkRestoreClock(
+ ): boolean {
+   const sinceRestoreMs = monotonicNow - clock.restoredAtMonotonic
+   const clockStepMs = wallNow - clock.restoredAt - sinceRestoreMs
+-  if (Math.abs(clockStepMs) < CLOCK_STEP_THRESHOLD_MS) {
+-    return false
++  const newStepMs = clockStepMs - clock.appliedStepMs
++  if (Math.abs(newStepMs) >= CLOCK_STEP_THRESHOLD_MS) {
++    clock.appliedStepMs = clockStepMs
++    updateRestoredLastModifieds(app, clock, clock.restoredAt + clockStepMs)
++    const maxAgeMs = restoreMaxAgeMs(app.config.settings.restoreMaxAgeMinutes)
++    const downtimeMs = wallNow - sinceRestoreMs - clock.savedAt
++    if (downtimeMs > maxAgeMs) {
++      debug('Clock was set, dropping values restored after a long downtime')
++      app.deltaCache.dropRestoredValues()
++      return true
++    }
+   }
+-  const maxAgeMs = restoreMaxAgeMs(app.config.settings.restoreMaxAgeMinutes)
+-  const downtimeMs = wallNow - sinceRestoreMs - clock.savedAt
+-  if (downtimeMs > maxAgeMs) {
+-    debug('Clock was set, dropping values restored after a long downtime')
+-    app.deltaCache.dropRestoredValues()
+-  } else {
+-    app.deltaCache.forgetRestoredValues()
++  return (
++    app.deltaCache.countRestoredValues() === 0 &&
++    countRestoredContexts(app, clock) === 0
++  )
++}
++
++/**
++ * Other vessels age out by their last real update, so a restored AIS
++ * target is pruned as if the server had never stopped. A timestamp after
++ * the restore is capped so that it cannot keep a target forever.
++ */
++function restoredLastModified(latestMs: number, restoredAtMs: number): number {
++  return Math.min(latestMs, restoredAtMs)
++}
++
++function updateRestoredLastModifieds(
++  app: DeltaCachePersistenceApp,
++  clock: RestoreClock,
++  restoredAtMs: number
++): void {
++  for (const [context, restored] of clock.contexts) {
++    const lastModified = restoredLastModified(restored.latestMs, restoredAtMs)
++    if (app.deltaCache.lastModifieds[context] === restored.lastModified) {
++      app.deltaCache.lastModifieds[context] = lastModified
++    }
++    if (app.signalk.lastModifieds[context] === restored.lastModified) {
++      app.signalk.lastModifieds[context] = lastModified
++    }
++    restored.lastModified = lastModified
++  }
++}
++
++function countRestoredContexts(
++  app: DeltaCachePersistenceApp,
++  clock: RestoreClock
++): number {
++  for (const [context, restored] of clock.contexts) {
++    if (
++      app.deltaCache.lastModifieds[context] !== restored.lastModified &&
++      app.signalk.lastModifieds[context] !== restored.lastModified
++    ) {
++      clock.contexts.delete(context)
++    }
+   }
+-  return true
++  return clock.contexts.size
+ }
+diff --git a/src/index.ts b/src/index.ts
+index f0dae0acef..cc59f3c7d1 100644
+--- a/src/index.ts
++++ b/src/index.ts
+@@ -50,8 +50,9 @@ import { ConfigApp, load, sendBaseDeltas } from './config/config'
+ import { createDebug } from './debug'
+ import DeltaCache, { buildSrcToCanonicalMap } from './deltacache'
+ import {
++  removeSavedDeltaCache,
+   restoreDeltaCache,
+-  saveDeltaCache,
++  saveDeltaCacheWithin,
+   StopOptions
+ } from './deltacachePersistence'
+ import DeltaChain from './deltachain'
+@@ -918,9 +919,18 @@ class Server {
+ 
+     try {
+       if (saveCachedValues) {
+-        await saveDeltaCache(this.app).catch((err: Error) => {
++        await saveDeltaCacheWithin(
++          this.app,
++          SAVE_CACHED_VALUES_TIMEOUT_MS
++        ).catch((err: Error) => {
+           console.error(`Unable to save cached values: ${err.message}`)
+         })
++      } else {
++        await removeSavedDeltaCache(this.app.config.configPath).catch(
++          (err: Error) => {
++            console.error(`Unable to remove saved values: ${err.message}`)
++          }
++        )
+       }
+ 
+       // The plugins interface resolves once every plugin's stop() has, and a
+@@ -1016,7 +1026,10 @@ const SHUTDOWN_TIMEOUT_MS = 8000
+ // Time a shutdown keeps after the interfaces to clear timers, end providers
+ // and close the HTTP server before SHUTDOWN_TIMEOUT_MS forces the exit.
+ const TEARDOWN_RESERVE_MS = 2000
+-const INTERFACE_STOP_TIMEOUT_MS = SHUTDOWN_TIMEOUT_MS - TEARDOWN_RESERVE_MS
++// Time a shutdown gives saving the cached values before the interfaces stop.
++const SAVE_CACHED_VALUES_TIMEOUT_MS = 1000
++const INTERFACE_STOP_TIMEOUT_MS =
++  SHUTDOWN_TIMEOUT_MS - TEARDOWN_RESERVE_MS - SAVE_CACHED_VALUES_TIMEOUT_MS
+ // How long closing a server waits for its open connections to end before
+ // destroying them. The ws interface ends its clients 500 ms after it stops,
+ // so a client that answers still gets a clean close; closing the server and
+diff --git a/src/serverroutes.ts b/src/serverroutes.ts
+index c4a2acca4a..b80453c917 100644
+--- a/src/serverroutes.ts
++++ b/src/serverroutes.ts
+@@ -87,7 +87,10 @@ import {
+   testedNodeVersions
+ } from './version'
+ import { Type } from '@sinclair/typebox'
+-import type { StopOptions } from './deltacachePersistence'
++import {
++  effectiveRestoreMaxAgeMinutes,
++  type StopOptions
++} from './deltacachePersistence'
+ import { Value } from '@sinclair/typebox/value'
+ import { HullTypeSchema, type HullType } from '@signalk/server-api/typebox'
+ import { ManufacturerCodeValues } from '@canboat/ts-pgns'
+@@ -961,7 +964,9 @@ module.exports = function (
+       },
+       loggingDirectory: app.config.settings.loggingDirectory,
+       pruneContextsMinutes: app.config.settings.pruneContextsMinutes || 60,
+-      restoreMaxAgeMinutes: app.config.settings.restoreMaxAgeMinutes || 60,
++      restoreMaxAgeMinutes: effectiveRestoreMaxAgeMinutes(
++        app.config.settings.restoreMaxAgeMinutes
++      ),
+       keepMostRecentLogsOnly:
+         isUndefined(app.config.settings.keepMostRecentLogsOnly) ||
+         app.config.settings.keepMostRecentLogsOnly,
+diff --git a/test/deltacache-persistence.ts b/test/deltacache-persistence.ts
+index b9612646fc..8d40866e1a 100644
+--- a/test/deltacache-persistence.ts
++++ b/test/deltacache-persistence.ts
+@@ -3,14 +3,17 @@ import fs from 'fs'
+ import os from 'os'
+ import path from 'path'
+ import { performance } from 'perf_hooks'
++import WebSocket from 'ws'
+ import { Delta, FullSignalK } from '@signalk/server-api'
+ import DeltaCache from '../src/deltacache'
+ import {
+   checkRestoreClock,
+   DeltaCachePersistenceApp,
+   deltaCacheFilePath,
++  RestoreClock,
+   restoreDeltaCache,
+   saveDeltaCache,
++  saveDeltaCacheWithin,
+   StopOptions
+ } from '../src/deltacachePersistence'
+ import {
+@@ -62,10 +65,23 @@ describe('delta cache persistence', function () {
+       on: () => undefined,
+       emit: () => undefined
+     }
+-    const streambundle = { keys: { onValue: () => undefined } }
++    const announcedPaths: string[] = []
++    const streambundle = {
++      keys: { onValue: () => undefined },
++      getBus: (busPath: string) => {
++        announcedPaths.push(busPath)
++        return { onValue: () => undefined }
++      }
++    }
+     // eslint-disable-next-line @typescript-eslint/no-explicit-any
+     const deltaCache = new DeltaCache(app as any, streambundle as any)
+-    return Object.assign(app, { deltaCache })
++    return Object.assign(app, { deltaCache, announcedPaths })
++  }
++
++  // As the server dispatches a v1 delta: into the cache and the data tree.
++  function ingest(app: DeltaCachePersistenceApp, delta: Delta) {
++    app.deltaCache.ingestDelta(delta)
++    ;(app.signalk as FullSignalK).addDelta(structuredClone(delta))
+   }
+ 
+   function cachedPaths(app: DeltaCachePersistenceApp, context: string) {
+@@ -116,10 +132,12 @@ describe('delta cache persistence', function () {
+   it('restores own vessel values with their original timestamps', async function () {
+     const before = makeApp({ restoreOwnData: true })
+     const timestamp = new Date(Date.now() - 3600 * 1000).toISOString()
+-    before.deltaCache.ingestDelta(
++    ingest(
++      before,
+       valueDelta(SELF, 'tanks.fuel.0.currentLevel', 0.62, timestamp)
+     )
+-    before.deltaCache.ingestDelta(
++    ingest(
++      before,
+       valueDelta(OTHER, 'navigation.speedOverGround', 3.1, timestamp)
+     )
+     await saveDeltaCache(before)
+@@ -156,10 +174,9 @@ describe('delta cache persistence', function () {
+     const before = makeApp(settings)
+     const recent = new Date(Date.now() - 10 * 60 * 1000).toISOString()
+     const old = new Date(Date.now() - 2 * 3600 * 1000).toISOString()
+-    before.deltaCache.ingestDelta(
+-      valueDelta(OTHER, 'navigation.speedOverGround', 3.1, recent)
+-    )
+-    before.deltaCache.ingestDelta(
++    ingest(before, valueDelta(OTHER, 'navigation.speedOverGround', 3.1, recent))
++    ingest(
++      before,
+       valueDelta(
+         'vessels.urn:mrn:imo:mmsi:230000003',
+         'navigation.speedOverGround',
+@@ -185,9 +202,7 @@ describe('delta cache persistence', function () {
+     const settings = { restoreOwnData: true, restoreOtherVessels: true }
+     const before = makeApp(settings)
+     const future = new Date(Date.now() + 365 * 24 * 3600 * 1000).toISOString()
+-    before.deltaCache.ingestDelta(
+-      valueDelta(OTHER, 'navigation.speedOverGround', 3.1, future)
+-    )
++    ingest(before, valueDelta(OTHER, 'navigation.speedOverGround', 3.1, future))
+     await saveDeltaCache(before)
+ 
+     const after = makeApp(settings)
+@@ -201,7 +216,8 @@ describe('delta cache persistence', function () {
+ 
+   it('reads the saved file only once', async function () {
+     const before = makeApp({ restoreOwnData: true })
+-    before.deltaCache.ingestDelta(
++    ingest(
++      before,
+       valueDelta(
+         SELF,
+         'environment.depth.belowKeel',
+@@ -221,7 +237,8 @@ describe('delta cache persistence', function () {
+ 
+   it('saves nothing and discards an old file when turned off', async function () {
+     const on = makeApp({ restoreOwnData: true })
+-    on.deltaCache.ingestDelta(
++    ingest(
++      on,
+       valueDelta(
+         SELF,
+         'environment.depth.belowKeel',
+@@ -242,7 +259,8 @@ describe('delta cache persistence', function () {
+ 
+   it('keeps a value that arrived live before the restore', async function () {
+     const before = makeApp({ restoreOwnData: true })
+-    before.deltaCache.ingestDelta(
++    ingest(
++      before,
+       valueDelta(
+         SELF,
+         'environment.depth.belowKeel',
+@@ -253,7 +271,8 @@ describe('delta cache persistence', function () {
+     await saveDeltaCache(before)
+ 
+     const after = makeApp({ restoreOwnData: true })
+-    after.deltaCache.ingestDelta(
++    ingest(
++      after,
+       valueDelta(
+         SELF,
+         'environment.depth.belowKeel',
+@@ -270,10 +289,12 @@ describe('delta cache persistence', function () {
+   it('saves only the preferred source of a path', async function () {
+     const before = makeApp({ restoreOwnData: true })
+     const timestamp = new Date().toISOString()
+-    before.deltaCache.ingestDelta(
++    ingest(
++      before,
+       valueDelta(SELF, 'environment.depth.belowKeel', 4.2, timestamp, 'can0.35')
+     )
+-    before.deltaCache.ingestDelta(
++    ingest(
++      before,
+       valueDelta(
+         SELF,
+         'environment.depth.belowKeel',
+@@ -364,7 +385,8 @@ describe('delta cache persistence', function () {
+ 
+   it('does not save base data', async function () {
+     const before = makeApp({ restoreOwnData: true })
+-    before.deltaCache.ingestDelta(
++    ingest(
++      before,
+       valueDelta(
+         SELF,
+         'design.draft',
+@@ -383,7 +405,8 @@ describe('delta cache persistence', function () {
+   it('does not save notifications', async function () {
+     const before = makeApp({ restoreOwnData: true })
+     const timestamp = new Date().toISOString()
+-    before.deltaCache.ingestDelta(
++    ingest(
++      before,
+       valueDelta(
+         SELF,
+         'notifications.environment.depth.belowKeel',
+@@ -391,7 +414,8 @@ describe('delta cache persistence', function () {
+         timestamp
+       )
+     )
+-    before.deltaCache.ingestDelta(
++    ingest(
++      before,
+       valueDelta(SELF, 'environment.depth.belowKeel', 1.2, timestamp)
+     )
+     await saveDeltaCache(before)
+@@ -502,31 +526,301 @@ describe('delta cache persistence', function () {
+     expect(cachedPaths(app, SELF)).to.deep.equal([])
+   })
+ 
++  it('keeps v2 values out of the data tree', async function () {
++    const before = makeApp({ restoreOwnData: true })
++    const timestamp = new Date().toISOString()
++    ingest(
++      before,
++      valueDelta(SELF, 'environment.depth.belowKeel', 4.2, timestamp)
++    )
++    // A v2 delta is cached and emitted but not added to the data tree.
++    before.deltaCache.ingestDelta(
++      valueDelta(
++        SELF,
++        'navigation.course.nextPoint',
++        { type: 'Waypoint' },
++        timestamp
++      )
++    )
++    await saveDeltaCache(before)
++
++    const after = makeApp({ restoreOwnData: true })
++    restoreDeltaCache(after)
++    expect(cachedPaths(after, SELF)).to.deep.equal([
++      { path: 'environment.depth.belowKeel', value: 4.2 },
++      { path: 'navigation.course.nextPoint', value: { type: 'Waypoint' } }
++    ])
++    expect(fullTreeDepth(after)).to.equal(4.2)
++    expect(
++      (after.signalk as FullSignalK).retrieve().vessels[
++        'urn:mrn:imo:mmsi:230000001'
++      ].navigation
++    ).to.equal(undefined)
++  })
++
++  it('keeps other vessels only, not other kinds of context', async function () {
++    const settings = { restoreOwnData: true, restoreOtherVessels: true }
++    const ATON = 'atons.urn:mrn:imo:mmsi:993456789'
++    const before = makeApp(settings)
++    const timestamp = new Date().toISOString()
++    ingest(
++      before,
++      valueDelta(OTHER, 'navigation.speedOverGround', 3.1, timestamp)
++    )
++    ingest(
++      before,
++      valueDelta(
++        ATON,
++        'navigation.position',
++        { latitude: 60, longitude: 25 },
++        timestamp
++      )
++    )
++    await saveDeltaCache(before)
++    const saved = JSON.parse(
++      fs.readFileSync(deltaCacheFilePath(configPath), 'utf-8')
++    )
++    expect(saved.deltas.map((d: Delta) => d.context)).to.deep.equal([OTHER])
++
++    writeSaved([
++      valueDelta(
++        ATON,
++        'navigation.position',
++        { latitude: 60, longitude: 25 },
++        timestamp
++      )
++    ])
++    const after = makeApp(settings)
++    restoreDeltaCache(after)
++    expect(cachedPaths(after, ATON)).to.deep.equal([])
++  })
++
++  it('saves a file only its owner can read', async function () {
++    if (process.platform === 'win32') {
++      this.skip()
++    }
++    const OWNER_ONLY_MODE = 0o600
++    const PERMISSION_BITS = 0o777
++    const before = makeApp({ restoreOwnData: true })
++    ingest(
++      before,
++      valueDelta(
++        SELF,
++        'environment.depth.belowKeel',
++        4.2,
++        new Date().toISOString()
++      )
++    )
++    await saveDeltaCache(before)
++    expect(
++      fs.statSync(deltaCacheFilePath(configPath)).mode & PERMISSION_BITS
++    ).to.equal(OWNER_ONLY_MODE)
++  })
++
++  it('writes nothing once the save has run out of time', async function () {
++    const before = makeApp({ restoreOwnData: true })
++    ingest(
++      before,
++      valueDelta(
++        SELF,
++        'environment.depth.belowKeel',
++        4.2,
++        new Date().toISOString()
++      )
++    )
++
++    let failure: unknown
++    await saveDeltaCache(before, AbortSignal.abort()).catch((err) => {
++      failure = err
++    })
++    expect(failure).to.be.instanceOf(Error)
++    expect(fs.existsSync(deltaCacheFilePath(configPath))).to.equal(false)
++
++    await saveDeltaCacheWithin(before, 10 * 1000)
++    expect(fs.existsSync(deltaCacheFilePath(configPath))).to.equal(true)
++  })
++
++  it('announces restored paths so that subscriptions replay them', function () {
++    writeSaved([
++      valueDelta(
++        SELF,
++        'environment.depth.belowKeel',
++        4.2,
++        new Date().toISOString()
++      )
++    ])
++    const app = makeApp({ restoreOwnData: true })
++    restoreDeltaCache(app)
++    expect(
++      (app as unknown as { announcedPaths: string[] }).announcedPaths
++    ).to.deep.equal(['environment.depth.belowKeel'])
++  })
++
++  it('saves the newest of two aliases whatever their timestamp format', async function () {
++    const before = makeApp({ restoreOwnData: true })
++    ;(before.signalk as FullSignalK).sources = {
++      can0: {
++        '35': { n2k: { canName: 'c0ffee' } },
++        '36': { n2k: { canName: 'c0ffee' } }
++      }
++    }
++    const live = (sourceRef: string, value: number, timestamp: string) =>
++      before.deltaCache.onValue({
++        context: SELF,
++        path: 'environment.depth.belowKeel',
++        value,
++        $source: sourceRef,
++        timestamp,
++        isMeta: false
++      } as unknown as Parameters<DeltaCache['onValue']>[0])
++    // As strings the first sorts before the second, though it is newer.
++    live('can0.35', 4.2, '2026-12-12T10:00:00.100Z')
++    live('can0.36', 4.4, '2026-12-12T10:00:00Z')
++    await saveDeltaCache(before)
++
++    const saved = JSON.parse(
++      fs.readFileSync(deltaCacheFilePath(configPath), 'utf-8')
++    )
++    const all = [...saved.deltas, ...saved.cacheOnlyDeltas]
++    expect(all).to.have.length(1)
++    expect(all[0].updates[0].values[0].value).to.equal(4.2)
++  })
++
++  it('drops a restored value from the data tree under its source id', function () {
++    const savedAt = Date.now()
++    const timestamp = new Date().toISOString()
++    writeSaved(
++      [
++        {
++          context: SELF,
++          updates: [
++            {
++              source: {
++                label: 'can0',
++                type: 'NMEA2000',
++                src: '35',
++                canName: 'c0ffee'
++              },
++              $source: 'can0.35',
++              timestamp,
++              values: [{ path: 'environment.depth.belowKeel', value: 4.2 }]
++            }
++          ]
++        }
++      ],
++      { savedAt, bootId: 'an-earlier-boot' }
++    )
++    const app = makeApp({ restoreOwnData: true, restoreMaxAgeMinutes: 60 })
++    restoreDeltaCache(app)
++    expect(fullTreeDepth(app)).to.equal(4.2)
++
++    app.deltaCache.dropRestoredValues()
++    expect(fullTreeDepth(app)).to.equal(undefined)
++  })
++
++  it('drops a restored tree value that live data replaced in the cache only', function () {
++    const savedAt = Date.now()
++    writeSaved(
++      [
++        valueDelta(
++          SELF,
++          'environment.depth.belowKeel',
++          4.2,
++          new Date(Date.now() - MINUTE_MS).toISOString()
++        )
++      ],
++      { savedAt, bootId: 'an-earlier-boot' }
++    )
++    const app = makeApp({ restoreOwnData: true, restoreMaxAgeMinutes: 60 })
++    restoreDeltaCache(app)
++    // The same device again, now known by its CAN name in the tree.
++    const live = {
++      context: SELF,
++      updates: [
++        {
++          source: {
++            label: 'can0',
++            type: 'NMEA2000',
++            src: '35',
++            canName: 'c0ffee'
++          },
++          $source: 'can0.35',
++          timestamp: new Date().toISOString(),
++          values: [{ path: 'environment.depth.belowKeel', value: 3.9 }]
++        }
++      ]
++    } as unknown as Delta
++    ingest(app, live)
++
++    app.deltaCache.dropRestoredValues()
++    const leaf = (app.signalk as FullSignalK).retrieve().vessels[
++      'urn:mrn:imo:mmsi:230000001'
++    ].environment.depth.belowKeel
++    expect(leaf.value).to.equal(3.9)
++    expect(Object.keys(leaf.values ?? {})).to.not.include('can0.35')
++    expect(cachedPaths(app, SELF)).to.deep.equal([
++      { path: 'environment.depth.belowKeel', value: 3.9 }
++    ])
++  })
++
+   describe('after a reboot with an unset clock', function () {
+     const timestamp = new Date().toISOString()
+ 
+-    function restoreAfterReboot() {
++    function restoreAfterReboot(extraDeltas: Delta[] = []) {
+       const savedAt = Date.now()
+       writeSaved(
+         [
+           valueDelta(SELF, 'environment.depth.belowKeel', 4.2, timestamp),
+-          valueDelta(SELF, 'tanks.fuel.0.currentLevel', 0.62, timestamp)
++          valueDelta(SELF, 'tanks.fuel.0.currentLevel', 0.62, timestamp),
++          ...extraDeltas
+         ],
+         { savedAt, bootId: 'an-earlier-boot' }
+       )
+-      const app = makeApp({ restoreOwnData: true, restoreMaxAgeMinutes: 60 })
++      const app = makeApp({
++        restoreOwnData: true,
++        restoreOtherVessels: true,
++        restoreMaxAgeMinutes: 60
++      })
++      const restoredAt = Date.now()
+       restoreDeltaCache(app)
+-      const clock = {
++      const contexts: RestoreClock['contexts'] = new Map()
++      for (const context of Object.keys(app.deltaCache.lastModifieds)) {
++        contexts.set(context, {
++          latestMs:
++            context === SELF
++              ? Number.POSITIVE_INFINITY
++              : app.deltaCache.lastModifieds[context],
++          lastModified: app.deltaCache.lastModifieds[context]
++        })
++      }
++      const clock: RestoreClock = {
+         savedAt,
+-        restoredAt: Date.now(),
+-        restoredAtMonotonic: performance.now()
++        restoredAt,
++        restoredAtMonotonic: performance.now(),
++        appliedStepMs: 0,
++        contexts
+       }
+       return { app, clock }
+     }
+ 
++    function setClock(
++      app: DeltaCachePersistenceApp,
++      clock: RestoreClock,
++      stepMs: number,
++      sinceRestoreMs = 2 * MINUTE_MS
++    ) {
++      return checkRestoreClock(
++        app,
++        clock,
++        clock.restoredAt + sinceRestoreMs + stepMs,
++        clock.restoredAtMonotonic + sinceRestoreMs
++      )
++    }
++
+     it('drops restored values when the clock is set and shows a long downtime', function () {
+       const { app, clock } = restoreAfterReboot()
+-      app.deltaCache.ingestDelta(
++      ingest(
++        app,
+         valueDelta(
+           SELF,
+           'tanks.fuel.0.currentLevel',
+@@ -535,48 +829,88 @@ describe('delta cache persistence', function () {
+         )
+       )
+ 
+-      const done = checkRestoreClock(
+-        app,
+-        clock,
+-        clock.restoredAt + 3 * 24 * HOUR_MS,
+-        clock.restoredAtMonotonic + 2 * MINUTE_MS
+-      )
+-
+-      expect(done).to.equal(true)
++      expect(setClock(app, clock, 3 * 24 * HOUR_MS)).to.equal(true)
+       expect(cachedPaths(app, SELF)).to.deep.equal([
+         { path: 'tanks.fuel.0.currentLevel', value: 0.5 }
+       ])
+       expect(fullTreeDepth(app)).to.equal(undefined)
+     })
+ 
+-    it('keeps restored values when the clock is set and the downtime was short', function () {
++    it('keeps restored values and keeps watching when the downtime was short', function () {
+       const { app, clock } = restoreAfterReboot()
+ 
+-      const done = checkRestoreClock(
+-        app,
+-        clock,
+-        clock.restoredAt + 20 * MINUTE_MS,
+-        clock.restoredAtMonotonic + 2 * MINUTE_MS
+-      )
+-
+-      expect(done).to.equal(true)
++      expect(setClock(app, clock, 18 * MINUTE_MS)).to.equal(false)
+       expect(fullTreeDepth(app)).to.equal(4.2)
+       expect(cachedPaths(app, SELF)).to.have.length(2)
+     })
+ 
+-    it('keeps waiting while the clock runs evenly', function () {
++    it('drops restored values when a later clock step shows a long downtime', function () {
+       const { app, clock } = restoreAfterReboot()
+ 
+-      const done = checkRestoreClock(
+-        app,
+-        clock,
+-        clock.restoredAt + 2 * MINUTE_MS,
+-        clock.restoredAtMonotonic + 2 * MINUTE_MS
++      expect(setClock(app, clock, 18 * MINUTE_MS)).to.equal(false)
++      expect(setClock(app, clock, 18 * MINUTE_MS, 5 * MINUTE_MS)).to.equal(
++        false
+       )
++      expect(setClock(app, clock, 3 * HOUR_MS, 10 * MINUTE_MS)).to.equal(true)
+ 
+-      expect(done).to.equal(false)
++      expect(cachedPaths(app, SELF)).to.deep.equal([])
++      expect(fullTreeDepth(app)).to.equal(undefined)
++    })
++
++    it('stops watching once live data has replaced every restored value', async function () {
++      const { app, clock } = restoreAfterReboot()
++      // Live data arrives later than the restore, never in the same
++      // millisecond.
++      await new Promise((resolve) => setTimeout(resolve, 2))
++      const now = new Date().toISOString()
++      ingest(app, valueDelta(SELF, 'environment.depth.belowKeel', 4.1, now))
++      expect(setClock(app, clock, 0)).to.equal(false)
++
++      ingest(app, valueDelta(SELF, 'tanks.fuel.0.currentLevel', 0.5, now))
++      expect(setClock(app, clock, 0)).to.equal(true)
++    })
++
++    it('keeps waiting while the clock runs evenly', function () {
++      const { app, clock } = restoreAfterReboot()
++
++      expect(setClock(app, clock, 0)).to.equal(false)
+       expect(cachedPaths(app, SELF)).to.have.length(2)
+     })
++
++    it('ages restored vessels by their real time once the clock is set', function () {
++      // A computer without a real-time clock can boot to a time long
++      // before the targets were last seen.
++      const bootClockBehindMs = 30 * 24 * HOUR_MS
++      const seenAt = Date.now() - 5 * MINUTE_MS
++      const { app, clock } = restoreAfterReboot([
++        valueDelta(
++          OTHER,
++          'navigation.speedOverGround',
++          3.1,
++          new Date(seenAt).toISOString()
++        )
++      ])
++      clock.restoredAt -= bootClockBehindMs
++      for (const store of [
++        app.deltaCache.lastModifieds,
++        (app.signalk as FullSignalK).lastModifieds
++      ]) {
++        store[SELF] = clock.restoredAt
++        store[OTHER] = clock.restoredAt
++      }
++      clock.contexts.get(SELF)!.lastModified = clock.restoredAt
++      clock.contexts.get(OTHER)!.lastModified = clock.restoredAt
++
++      expect(setClock(app, clock, bootClockBehindMs)).to.equal(false)
++
++      for (const store of [
++        app.deltaCache.lastModifieds,
++        (app.signalk as FullSignalK).lastModifieds
++      ]) {
++        expect(store[OTHER]).to.equal(seenAt)
++        expect(store[SELF]).to.equal(clock.restoredAt + bootClockBehindMs)
++      }
++    })
+   })
+ 
+   describe('over several restarts', function () {
+@@ -853,6 +1187,84 @@ describe('delta cache persistence across a server restart', function () {
+     })
+   })
+ 
++  describe('for a client that subscribes after the restart', function () {
++    const FUEL = 'tanks.fuel.0.currentLevel'
++
++    function firstSubscribedValue(port: number) {
++      const ws = new WebSocket(
++        `ws://localhost:${port}/signalk/v1/stream?subscribe=none`
++      )
++      return new Promise<unknown>((resolve, reject) => {
++        const timer = setTimeout(
++          () => reject(new Error('Timed out waiting for the restored value')),
++          CALLBACK_WAIT_MS
++        )
++        ws.on('open', () =>
++          ws.send(
++            JSON.stringify({
++              context: 'vessels.self',
++              subscribe: [{ path: FUEL }]
++            })
++          )
++        )
++        ws.on('message', (data) => {
++          const value = JSON.parse(data.toString()).updates?.[0]?.values?.find(
++            (pv: { path: string }) => pv.path === FUEL
++          )
++          if (value) {
++            clearTimeout(timer)
++            resolve(value.value)
++          }
++        })
++        ws.on('error', reject)
++      }).finally(() => ws.close())
++    }
++
++    it('replays a restored value to an explicit subscription', async function () {
++      const first = await startServer({ restoreOwnData: true })
++      await first.sendDelta(FUEL, 0.62)
++      await first.stop()
++
++      const port = await freeport()
++      const second = await startServerP(port, false, {
++        settings: { interfaces: { plugins: true }, restoreOwnData: true }
++      })
++      try {
++        expect(await firstSubscribedValue(port)).to.equal(0.62)
++      } finally {
++        await second.stop()
++      }
++    })
++  })
++
++  it('removes a file saved earlier when stopping with no data', async function () {
++    const { server, stop } = await startServer({ restoreOwnData: true })
++    const filePath = deltaCacheFilePath(server.app.config.configPath)
++    try {
++      fs.mkdirSync(path.dirname(filePath), { recursive: true })
++      fs.writeFileSync(filePath, '{}')
++      await server.stop(undefined, { saveCachedValues: false })
++      expect(fs.existsSync(filePath)).to.equal(false)
++    } finally {
++      await stop()
++      fs.rmSync(filePath, { force: true })
++    }
++  })
++
++  it('reports the maximum age in use when the setting is invalid', async function () {
++    const { host, stop } = await startServer({
++      restoreOwnData: true,
++      restoreMaxAgeMinutes: -5
++    })
++    try {
++      const res = await fetch(`${host}/skServer/settings`)
++      expect(res.status).to.equal(200)
++      expect((await res.json()).restoreMaxAgeMinutes).to.equal(60)
++    } finally {
++      await stop()
++    }
++  })
++
+   it('serves own vessel values saved by the previous run', async function () {
+     expect(await restartedValue(true)).to.equal(0.62)
+   })
+
+From 9b67fc15307fe2b21e63fed94e6b59df4ffc7451 Mon Sep 17 00:00:00 2001
+From: KEGustafsson <ke.gustafsson@gmail.com>
+Date: Sat, 12 Dec 2026 11:04:41 +0000
+Subject: [PATCH 15/17] fix: track restored values the tree still holds
+
+Live data can replace a restored value in the cache while the data
+tree still holds it under another source id. The value stays tracked
+until neither store holds it, so a later clock step that shows a long
+downtime still drops it from the tree.
+---
+ src/deltacache.ts              | 48 +++++++++++++++++++++++-----------
+ test/deltacache-persistence.ts | 37 ++++++++++++++++++++++++++
+ 2 files changed, 70 insertions(+), 15 deletions(-)
+
+diff --git a/src/deltacache.ts b/src/deltacache.ts
+index a1c08d99eb..ef510b946e 100644
+--- a/src/deltacache.ts
++++ b/src/deltacache.ts
+@@ -800,17 +800,15 @@ export default class DeltaCache {
+    * for example under another alias of the same source.
+    */
+   dropRestoredValues() {
+-    const root = this.fullTreeRoot()
+     for (const msg of this.restoredValues) {
+       const parts = this.getContextAndPathParts(msg)
+-      const leaf = getLeafObject(this.cache, parts, false)
+-      if (leaf?.[msg.$source] === msg) {
++      const leaf = this.restoredCacheLeaf(msg, parts)
++      if (leaf) {
+         delete leaf[msg.$source]
+       }
+-      const treeLeaf = getLeafObject(root, parts, false)
+-      const treeSourceId = fullTreeSourceId(msg)
+-      if (fullTreeEntry(treeLeaf, treeSourceId)?.timestamp === msg.timestamp) {
+-        pruneSourceFromLeaf(treeLeaf, treeSourceId)
++      const treeLeaf = this.restoredFullTreeLeaf(msg, parts)
++      if (treeLeaf) {
++        pruneSourceFromLeaf(treeLeaf, fullTreeSourceId(msg))
+       }
+     }
+     this.restoredValues = []
+@@ -821,19 +819,39 @@ export default class DeltaCache {
+   }
+ 
+   /**
+-   * How many restored values are still in the cache, not yet replaced by
+-   * live data or pruned with their context.
++   * How many restored values the cache or the FullSignalK tree still
++   * holds, not yet replaced by live data or pruned with their context.
+    */
+   countRestoredValues(): number {
+-    this.restoredValues = this.restoredValues.filter(
+-      (msg) =>
+-        getLeafObject(this.cache, this.getContextAndPathParts(msg), false)?.[
+-          msg.$source
+-        ] === msg
+-    )
++    this.restoredValues = this.restoredValues.filter((msg) => {
++      const parts = this.getContextAndPathParts(msg)
++      return (
++        this.restoredCacheLeaf(msg, parts) !== undefined ||
++        this.restoredFullTreeLeaf(msg, parts) !== undefined
++      )
++    })
+     return this.restoredValues.length
+   }
+ 
++  private restoredCacheLeaf(
++    msg: NormalizedDelta,
++    parts: string[]
++  ): StringKeyed | undefined {
++    const leaf = getLeafObject(this.cache, parts, false)
++    return leaf?.[msg.$source] === msg ? leaf : undefined
++  }
++
++  private restoredFullTreeLeaf(
++    msg: NormalizedDelta,
++    parts: string[]
++  ): StringKeyed | undefined {
++    const treeLeaf = getLeafObject(this.fullTreeRoot(), parts, false)
++    return fullTreeEntry(treeLeaf, fullTreeSourceId(msg))?.timestamp ===
++      msg.timestamp
++      ? treeLeaf
++      : undefined
++  }
++
+   /**
+    * Whether the FullSignalK tree holds this cached value. v2 deltas are
+    * cached but kept out of the tree, so a restore must not put them there.
+diff --git a/test/deltacache-persistence.ts b/test/deltacache-persistence.ts
+index 8d40866e1a..15f204606a 100644
+--- a/test/deltacache-persistence.ts
++++ b/test/deltacache-persistence.ts
+@@ -870,6 +870,43 @@ describe('delta cache persistence', function () {
+       expect(setClock(app, clock, 0)).to.equal(true)
+     })
+ 
++    it('keeps watching while the data tree still holds a restored value', async function () {
++      const { app, clock } = restoreAfterReboot()
++      await new Promise((resolve) => setTimeout(resolve, 2))
++      // The same device again, now known by its CAN name in the tree, so
++      // live data replaces the restored values in the cache only.
++      const now = new Date().toISOString()
++      for (const [pathName, value] of [
++        ['environment.depth.belowKeel', 3.9],
++        ['tanks.fuel.0.currentLevel', 0.5]
++      ] as const) {
++        ingest(app, {
++          context: SELF,
++          updates: [
++            {
++              source: {
++                label: 'can0',
++                type: 'NMEA2000',
++                src: '35',
++                canName: 'c0ffee'
++              },
++              $source: 'can0.35',
++              timestamp: now,
++              values: [{ path: pathName, value }]
++            }
++          ]
++        } as unknown as Delta)
++      }
++      expect(setClock(app, clock, 0)).to.equal(false)
++
++      expect(setClock(app, clock, 3 * HOUR_MS)).to.equal(true)
++      const leaf = (app.signalk as FullSignalK).retrieve().vessels[
++        'urn:mrn:imo:mmsi:230000001'
++      ].environment.depth.belowKeel
++      expect(leaf.value).to.equal(3.9)
++      expect(Object.keys(leaf.values ?? {})).to.not.include('can0.35')
++    })
++
+     it('keeps waiting while the clock runs evenly', function () {
+       const { app, clock } = restoreAfterReboot()
+ 
+
+From bf00337bab2a0accb136b2be0e41eecdbbaea5a5 Mon Sep 17 00:00:00 2001
+From: KEGustafsson <ke.gustafsson@gmail.com>
+Date: Sat, 12 Dec 2026 12:08:06 +0000
+Subject: [PATCH 16/17] fix: keep live tree values with a restored timestamp
+
+A source can send a value with the same timestamp as a restored one,
+and the data tree then holds the live value. The tree keeps no record of
+which write it holds, but each live v1 value is also in the cache, so a
+tree value is only dropped as restored when no live cached value from
+the same tree source carries its timestamp.
+---
+ src/deltacache.ts              | 32 ++++++++++++++++++++++++++++----
+ test/deltacache-persistence.ts | 14 ++++++++++++++
+ 2 files changed, 42 insertions(+), 4 deletions(-)
+
+diff --git a/src/deltacache.ts b/src/deltacache.ts
+index ef510b946e..09b12daf47 100644
+--- a/src/deltacache.ts
++++ b/src/deltacache.ts
+@@ -846,10 +846,34 @@ export default class DeltaCache {
+     parts: string[]
+   ): StringKeyed | undefined {
+     const treeLeaf = getLeafObject(this.fullTreeRoot(), parts, false)
+-    return fullTreeEntry(treeLeaf, fullTreeSourceId(msg))?.timestamp ===
+-      msg.timestamp
+-      ? treeLeaf
+-      : undefined
++    const treeSourceId = fullTreeSourceId(msg)
++    if (fullTreeEntry(treeLeaf, treeSourceId)?.timestamp !== msg.timestamp) {
++      return undefined
++    }
++    return this.hasLiveTreeWrite(parts, treeSourceId, msg.timestamp)
++      ? undefined
++      : treeLeaf
++  }
++
++  // The tree keeps no record of which write it holds, but every live v1
++  // value it holds is also in the cache. A live value with the restored
++  // timestamp under the same tree source id is what the tree holds now.
++  private hasLiveTreeWrite(
++    parts: string[],
++    treeSourceId: string,
++    timestamp: string
++  ): boolean {
++    const leaf = getLeafObject(this.cache, parts, false)
++    for (const cached of Object.values<NormalizedDelta>(leaf ?? {})) {
++      if (
++        cached?.timestamp === timestamp &&
++        !this.restoredMessages.has(cached) &&
++        fullTreeSourceId(cached) === treeSourceId
++      ) {
++        return true
++      }
++    }
++    return false
+   }
+ 
+   /**
+diff --git a/test/deltacache-persistence.ts b/test/deltacache-persistence.ts
+index 15f204606a..9514721fa5 100644
+--- a/test/deltacache-persistence.ts
++++ b/test/deltacache-persistence.ts
+@@ -907,6 +907,20 @@ describe('delta cache persistence', function () {
+       expect(Object.keys(leaf.values ?? {})).to.not.include('can0.35')
+     })
+ 
++    it('keeps a live value that reused the restored timestamp', function () {
++      const { app, clock } = restoreAfterReboot()
++      ingest(
++        app,
++        valueDelta(SELF, 'environment.depth.belowKeel', 3.9, timestamp)
++      )
++
++      expect(setClock(app, clock, 3 * HOUR_MS)).to.equal(true)
++      expect(fullTreeDepth(app)).to.equal(3.9)
++      expect(cachedPaths(app, SELF)).to.deep.equal([
++        { path: 'environment.depth.belowKeel', value: 3.9 }
++      ])
++    })
++
+     it('keeps waiting while the clock runs evenly', function () {
+       const { app, clock } = restoreAfterReboot()
+ 
+
+From 036db442e33dd360bb08e70cd6bd31820fcb6852 Mon Sep 17 00:00:00 2001
+From: KEGustafsson <ke.gustafsson@gmail.com>
+Date: Sat, 12 Dec 2026 13:30:11 +0000
+Subject: [PATCH 17/17] fix: match live tree values by value as well
+
+A v2 delta reaches the cache but not the data tree. If it reused a
+restored timestamp, the restored tree value was taken for live and
+kept. A tree entry now counts as live only when a live cached value
+from the same tree source matches its timestamp and its value.
+---
+ src/deltacache.ts              | 21 +++++++++++++--------
+ test/deltacache-persistence.ts | 14 ++++++++++++++
+ 2 files changed, 27 insertions(+), 8 deletions(-)
+
+diff --git a/src/deltacache.ts b/src/deltacache.ts
+index 09b12daf47..987cd82a47 100644
+--- a/src/deltacache.ts
++++ b/src/deltacache.ts
+@@ -847,28 +847,33 @@ export default class DeltaCache {
+   ): StringKeyed | undefined {
+     const treeLeaf = getLeafObject(this.fullTreeRoot(), parts, false)
+     const treeSourceId = fullTreeSourceId(msg)
+-    if (fullTreeEntry(treeLeaf, treeSourceId)?.timestamp !== msg.timestamp) {
++    const treeEntry = fullTreeEntry(treeLeaf, treeSourceId)
++    if (treeEntry?.timestamp !== msg.timestamp) {
+       return undefined
+     }
+-    return this.hasLiveTreeWrite(parts, treeSourceId, msg.timestamp)
++    return this.isLiveTreeEntry(parts, treeSourceId, treeEntry)
+       ? undefined
+       : treeLeaf
+   }
+ 
+   // The tree keeps no record of which write it holds, but every live v1
+-  // value it holds is also in the cache. A live value with the restored
+-  // timestamp under the same tree source id is what the tree holds now.
+-  private hasLiveTreeWrite(
++  // value it holds is also in the cache. A tree entry that matches a live
++  // cached value from the same tree source, timestamp and value alike, is
++  // that live value, even when it reused the restored timestamp. A live
++  // value that reached only the cache, as a v2 delta does, differs from
++  // the tree entry and leaves it treated as restored.
++  private isLiveTreeEntry(
+     parts: string[],
+     treeSourceId: string,
+-    timestamp: string
++    treeEntry: StringKeyed
+   ): boolean {
+     const leaf = getLeafObject(this.cache, parts, false)
+     for (const cached of Object.values<NormalizedDelta>(leaf ?? {})) {
+       if (
+-        cached?.timestamp === timestamp &&
++        cached?.timestamp === treeEntry.timestamp &&
+         !this.restoredMessages.has(cached) &&
+-        fullTreeSourceId(cached) === treeSourceId
++        fullTreeSourceId(cached) === treeSourceId &&
++        _.isEqual(cached.value, treeEntry.value)
+       ) {
+         return true
+       }
+diff --git a/test/deltacache-persistence.ts b/test/deltacache-persistence.ts
+index 9514721fa5..06d536f451 100644
+--- a/test/deltacache-persistence.ts
++++ b/test/deltacache-persistence.ts
+@@ -921,6 +921,20 @@ describe('delta cache persistence', function () {
+       ])
+     })
+ 
++    it('drops a restored tree value that a cache-only write reused the timestamp of', function () {
++      const { app, clock } = restoreAfterReboot()
++      // A v2 delta reaches the cache but not the data tree.
++      app.deltaCache.ingestDelta(
++        valueDelta(SELF, 'environment.depth.belowKeel', 3.9, timestamp)
++      )
++
++      expect(setClock(app, clock, 3 * HOUR_MS)).to.equal(true)
++      expect(fullTreeDepth(app)).to.equal(undefined)
++      expect(cachedPaths(app, SELF)).to.deep.equal([
++        { path: 'environment.depth.belowKeel', value: 3.9 }
++      ])
++    })
++
+     it('keeps waiting while the clock runs evenly', function () {
+       const { app, clock } = restoreAfterReboot()
+ 
