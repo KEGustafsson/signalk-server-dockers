@@ -1,4 +1,4 @@
-From db284f9072d3d6f860f16ccc2dcb3e635db9b53e Mon Sep 17 00:00:00 2001
+From f2e789de61e6fccd358bc0669555ae0283af5ba5 Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Tue, 10 Nov 2026 20:06:13 +0000
 Subject: [PATCH 01/17] feat(server-api): add FullSignalK.restoreDelta
@@ -91,7 +91,7 @@ index 6086d0beab..721a7e1be2 100644
      this.lastModifieds[contextKey] = Date.now()
    }
 
-From 3960e0bd2ab3c60d0c94da542a4db1ef685fbd27 Mon Sep 17 00:00:00 2001
+From cd30f6a6de10ca62509093fb3abeae26835325ed Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Tue, 10 Nov 2026 20:06:13 +0000
 Subject: [PATCH 02/17] feat: restore cached values after a clean restart
@@ -425,10 +425,10 @@ index 73214cb49b..23d5dc5a03 100644
        // shutdown exits as soon as this method resolves: without the wait, a
        // plugin's asynchronous cleanup is cut off by process.exit.
 diff --git a/src/serverroutes.ts b/src/serverroutes.ts
-index da5b428e20..6aeda08fbb 100644
+index df14798741..1b5975f370 100644
 --- a/src/serverroutes.ts
 +++ b/src/serverroutes.ts
-@@ -953,7 +953,9 @@ module.exports = function (
+@@ -958,7 +958,9 @@ module.exports = function (
          trustProxy: app.config.settings.trustProxy || false,
          httpAlongsideSsl: app.config.settings.httpAlongsideSsl || false,
          useBLEManager:
@@ -439,7 +439,7 @@ index da5b428e20..6aeda08fbb 100644
        },
        loggingDirectory: app.config.settings.loggingDirectory,
        pruneContextsMinutes: app.config.settings.pruneContextsMinutes || 60,
-@@ -1301,6 +1303,16 @@ module.exports = function (
+@@ -1306,6 +1308,16 @@ module.exports = function (
        }
      }
  
@@ -766,7 +766,7 @@ index 0000000000..d4d9dd7f76
 +  })
 +})
 
-From fb7e8e9e5826ad649f7b8ff6cbdf4befae83f00b Mon Sep 17 00:00:00 2001
+From 5675adb217aeca85f6a4cb36b9c06126613d71d8 Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Tue, 10 Nov 2026 22:11:29 +0000
 Subject: [PATCH 03/17] fix: skip reload saves and notification paths
@@ -931,7 +931,7 @@ index d4d9dd7f76..61f63b72bc 100644
 +  })
  })
 
-From 87e8f2266f33f4afd76c62f5c73ce3729a9becf4 Mon Sep 17 00:00:00 2001
+From d6442cbef5df1298ca772239e3886ce002b42c0e Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Wed, 11 Nov 2026 06:33:25 +0000
 Subject: [PATCH 04/17] fix: keep bad saved values from blocking pruning
@@ -1114,7 +1114,7 @@ index 61f63b72bc..857e6cb164 100644
      fs.mkdirSync(path.dirname(deltaCacheFilePath(configPath)), {
        recursive: true
 
-From c9d1c268f6cca77fa145381ce596f50d99f4c182 Mon Sep 17 00:00:00 2001
+From 58e2fe72bda09f210a887edc945b634585f0e282 Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Wed, 18 Nov 2026 20:42:12 +0000
 Subject: [PATCH 05/17] feat: skip restoring values after a long downtime
@@ -1577,10 +1577,10 @@ index e8bdca2c21..23489f6549 100644
 +  return true
  }
 diff --git a/src/serverroutes.ts b/src/serverroutes.ts
-index 6aeda08fbb..edd506f8c8 100644
+index 1b5975f370..e043d3c0ea 100644
 --- a/src/serverroutes.ts
 +++ b/src/serverroutes.ts
-@@ -959,6 +959,7 @@ module.exports = function (
+@@ -964,6 +964,7 @@ module.exports = function (
        },
        loggingDirectory: app.config.settings.loggingDirectory,
        pruneContextsMinutes: app.config.settings.pruneContextsMinutes || 60,
@@ -1588,7 +1588,7 @@ index 6aeda08fbb..edd506f8c8 100644
        keepMostRecentLogsOnly:
          isUndefined(app.config.settings.keepMostRecentLogsOnly) ||
          app.config.settings.keepMostRecentLogsOnly,
-@@ -1331,6 +1332,12 @@ module.exports = function (
+@@ -1336,6 +1337,12 @@ module.exports = function (
        )
      }
  
@@ -1880,7 +1880,7 @@ index 857e6cb164..3c22cbc178 100644
      fs.mkdirSync(path.dirname(deltaCacheFilePath(configPath)), {
        recursive: true
 
-From 2c87f999a461a35a5f6383a6a5a442d231f73183 Mon Sep 17 00:00:00 2001
+From 8dbaf4600b91d522ff25f434f6612faf5e0ecead Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Wed, 18 Nov 2026 20:42:19 +0000
 Subject: [PATCH 06/17] feat: offer restart with no data
@@ -2285,7 +2285,7 @@ index 09539df6b1..f0dae0acef 100644
    }
  }
 diff --git a/src/serverroutes.ts b/src/serverroutes.ts
-index edd506f8c8..c4a2acca4a 100644
+index e043d3c0ea..d0bacc75d3 100644
 --- a/src/serverroutes.ts
 +++ b/src/serverroutes.ts
 @@ -87,6 +87,7 @@ import {
@@ -2294,9 +2294,9 @@ index edd506f8c8..c4a2acca4a 100644
  import { Type } from '@sinclair/typebox'
 +import type { StopOptions } from './deltacachePersistence'
  import { Value } from '@sinclair/typebox/value'
- import { HullTypeSchema, type HullType } from '@signalk/server-api/typebox'
- import { ManufacturerCodeValues } from '@canboat/ts-pgns'
-@@ -356,7 +357,7 @@ interface App
+ import {
+   HullTypeSchema,
+@@ -361,7 +362,7 @@ interface App
      PluginManager,
      WithWrappedEmitter {
    webapps: Package[]
@@ -2305,7 +2305,7 @@ index edd506f8c8..c4a2acca4a 100644
    logging: {
      clearLog: () => void
      rememberDebug: (r: boolean) => void
-@@ -544,8 +545,9 @@ module.exports = function (
+@@ -549,8 +550,9 @@ module.exports = function (
    app.put(`${SERVERROUTESPREFIX}/restart`, (req: Request, res: Response) => {
      if (app.securityStrategy.allowRestart(req)) {
        res.json('Restarting...')
@@ -2376,7 +2376,7 @@ index 3c22cbc178..12dd8df457 100644
      const { server, sendDelta, stop } = await startServer({
        restoreOwnData: true
 
-From a873fbd9ac4f065450886ee3b1d680c7d257d1a9 Mon Sep 17 00:00:00 2001
+From 1b5d65314033df194fa3dfc49c8d27e08174e234 Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Wed, 18 Nov 2026 21:07:48 +0000
 Subject: [PATCH 07/17] fix: offer both restart choices when settings fail
@@ -2532,7 +2532,7 @@ index df657c3679..85b13727ff 100644
  }
  
 
-From bd7e5e30ed2a5ba011d0f566a28d770b459fc1dd Mon Sep 17 00:00:00 2001
+From ff6c6cf42fce6f095c40494b8134a2ba891f0d94 Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Thu, 19 Nov 2026 04:32:29 +0000
 Subject: [PATCH 08/17] fix: save preferred sources and skip bad entries
@@ -2768,7 +2768,7 @@ index 12dd8df457..ddbd1255e6 100644
        expect(
          fs.existsSync(deltaCacheFilePath(server.app.config.configPath))
 
-From 0506b11657d6e548d4ad3762ec08873a3272ac9c Mon Sep 17 00:00:00 2001
+From 0760ad00e9a51205fe369350eb684f96ed0b99b6 Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Thu, 19 Nov 2026 04:32:29 +0000
 Subject: [PATCH 09/17] fix: open one restart dialog on repeated clicks
@@ -2843,7 +2843,7 @@ index 20fb98f128..d342627096 100644
      mockServer(true)
      render(<RestartDialog />)
 
-From 00509c19f176cc4e3938fe8bcd557646b1b00446 Mon Sep 17 00:00:00 2001
+From 7c7db20006b8b178572c06bd56d1e5e5ace5ed7c Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Thu, 19 Nov 2026 10:36:57 +0000
 Subject: [PATCH 10/17] fix: match preferred source by its canonical name
@@ -2926,7 +2926,7 @@ index ddbd1255e6..037e662c0b 100644
      writeSaved(
        [
 
-From e1895d4caed6b2fcfb6c313741997f261ac71c6f Mon Sep 17 00:00:00 2001
+From ef8cfedd36a7283810798a87f011119dcf98e1de Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Sat, 12 Dec 2026 08:58:35 +0000
 Subject: [PATCH 11/17] fix: save only values that arrived live
@@ -3287,7 +3287,7 @@ index 037e662c0b..b9612646fc 100644
      expect(await restartedValue(true)).to.equal(0.62)
    })
 
-From b9e871233202ec100d68c1a4bfbbbb246f845509 Mon Sep 17 00:00:00 2001
+From 8aedebcc52db79a07646f50c4ecf06dcd00f787e Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Sat, 12 Dec 2026 09:47:21 +0000
 Subject: [PATCH 12/17] fix(admin-ui): open restart dialog if settings stall
@@ -3371,7 +3371,7 @@ index d342627096..49e8e3aa41 100644
      const fetchMock = mockServer(true)
      render(<RestartDialog />)
 
-From f2ab8ac15f48af06df36b715694f12f77f1e2d35 Mon Sep 17 00:00:00 2001
+From 6b0f2078c3a389698bd52910b5773c607f96f53d Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Sat, 12 Dec 2026 09:47:22 +0000
 Subject: [PATCH 13/17] feat: add async owner-only atomic write
@@ -3506,7 +3506,7 @@ index 731312a208..4cf8889634 100644
 +  })
  })
 
-From 27a2b140ceed240d2d5e680c8e6a2864e6fb2439 Mon Sep 17 00:00:00 2001
+From 545d26511899ed86c4c9c92441bbd15ac9965bb8 Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Sat, 12 Dec 2026 09:47:22 +0000
 Subject: [PATCH 14/17] fix: harden saving and restoring cached values
@@ -4123,7 +4123,7 @@ index f0dae0acef..cc59f3c7d1 100644
  // destroying them. The ws interface ends its clients 500 ms after it stops,
  // so a client that answers still gets a clean close; closing the server and
 diff --git a/src/serverroutes.ts b/src/serverroutes.ts
-index c4a2acca4a..b80453c917 100644
+index d0bacc75d3..a79f1a6373 100644
 --- a/src/serverroutes.ts
 +++ b/src/serverroutes.ts
 @@ -87,7 +87,10 @@ import {
@@ -4136,9 +4136,9 @@ index c4a2acca4a..b80453c917 100644
 +  type StopOptions
 +} from './deltacachePersistence'
  import { Value } from '@sinclair/typebox/value'
- import { HullTypeSchema, type HullType } from '@signalk/server-api/typebox'
- import { ManufacturerCodeValues } from '@canboat/ts-pgns'
-@@ -961,7 +964,9 @@ module.exports = function (
+ import {
+   HullTypeSchema,
+@@ -966,7 +969,9 @@ module.exports = function (
        },
        loggingDirectory: app.config.settings.loggingDirectory,
        pruneContextsMinutes: app.config.settings.pruneContextsMinutes || 60,
@@ -4830,7 +4830,7 @@ index b9612646fc..8d40866e1a 100644
      expect(await restartedValue(true)).to.equal(0.62)
    })
 
-From 9b67fc15307fe2b21e63fed94e6b59df4ffc7451 Mon Sep 17 00:00:00 2001
+From 06615be37c9b1391ca962e31cc1a00edde6228a9 Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Sat, 12 Dec 2026 11:04:41 +0000
 Subject: [PATCH 15/17] fix: track restored values the tree still holds
@@ -4968,7 +4968,7 @@ index 8d40866e1a..15f204606a 100644
        const { app, clock } = restoreAfterReboot()
  
 
-From bf00337bab2a0accb136b2be0e41eecdbbaea5a5 Mon Sep 17 00:00:00 2001
+From 1bff5dcea077ae3e5aeaf61a8700f8fb17c580ee Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Sat, 12 Dec 2026 12:08:06 +0000
 Subject: [PATCH 16/17] fix: keep live tree values with a restored timestamp
@@ -5052,7 +5052,7 @@ index 15f204606a..9514721fa5 100644
        const { app, clock } = restoreAfterReboot()
  
 
-From 036db442e33dd360bb08e70cd6bd31820fcb6852 Mon Sep 17 00:00:00 2001
+From daaf95845939866cd960fd03f1a402d39e3a62fa Mon Sep 17 00:00:00 2001
 From: KEGustafsson <ke.gustafsson@gmail.com>
 Date: Sat, 12 Dec 2026 13:30:11 +0000
 Subject: [PATCH 17/17] fix: match live tree values by value as well
